@@ -4,7 +4,7 @@
 # same time on GitHub's free servers. About 10-15 minutes later the videos are on
 # the Releases page: FULL_VIDEO.mp4 (all parts joined, in file-name order) plus
 # one MP4 per part. Parts that didn't change since last time are not rendered again,
-# even if you renamed them. If you upload again while a run is going, the older run
+# even if you renamed them. If you upload more HTML while a run is going, the older run
 # finishes without doing anything and the newest upload makes the video.
 name: Render videos
 
@@ -390,11 +390,20 @@ jobs:
         name: List the parts
         run: |
           head=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha 2>/dev/null || true)
-          if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
-            echo "::notice title=Nothing to do here::A newer upload arrived, so the run for that upload makes the video."
+          [ -n "$head" ] || head="$GITHUB_SHA"
+          # Count .html files changed by commits made after this one (empty or other commits don't count).
+          newer=0
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            newer=$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...$head" \
+              --jq '[.files[]? | select((.filename | test("^[^/]+\\.html$")) or ((.previous_filename // "") | test("^[^/]+\\.html$")))] | length' 2>/dev/null || echo 0)
+          fi
+          case "$newer" in ''|*[!0-9]*) newer=0 ;; esac
+          if [ "$newer" != "0" ]; then
+            echo "::notice title=Nothing to do here::Newer HTML files were uploaded, so the run for that upload makes the video."
             { echo "go=false"; echo "files=[]"; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          echo "target=$head" >> "$GITHUB_OUTPUT"
           shopt -s nullglob
           files=( *.html )
           json=$(printf '%s\n' "${files[@]}" | sort -V | jq -Rnc '[inputs | select(length > 0)]')
@@ -404,6 +413,8 @@ jobs:
       - id: release
         name: Start a draft release for the videos
         if: steps.list.outputs.go == 'true'
+        env:
+          TARGET: ${{ steps.list.outputs.target }}
         run: |
           # Remove unfinished drafts more than 3 hours old (left behind by stopped runs).
           gh release list --limit 100 --json tagName,isDraft,createdAt \
@@ -411,7 +422,7 @@ jobs:
             > old-drafts.txt || true
           while read -r old; do gh release delete "$old" --yes || true; done < old-drafts.txt
           tag="render-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" --draft --target "$GITHUB_SHA" \
+          gh release create "$tag" --draft --target "$TARGET" \
             --title "Rendering... (run $GITHUB_RUN_NUMBER)" --notes "Rendering in progress."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
@@ -512,17 +523,22 @@ jobs:
           [ -f notes.md ] || echo "Something went wrong. Open the Actions tab to see what happened." > notes.md
       - name: Publish the release
         run: |
+          head=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha 2>/dev/null || true)
+          [ -n "$head" ] || head="$GITHUB_SHA"
+          # Count .html files changed by commits made after this one (empty or other commits don't count).
+          newer=0
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            newer=$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...$head" \
+              --jq '[.files[]? | select((.filename | test("^[^/]+\\.html$")) or ((.previous_filename // "") | test("^[^/]+\\.html$")))] | length' 2>/dev/null || echo 0)
+          fi
+          case "$newer" in ''|*[!0-9]*) newer=0 ;; esac
+          if [ "$newer" != "0" ]; then
+            echo "::notice title=Replaced by a newer upload::Newer HTML files were uploaded while this was rendering, so the run for that upload makes the video."
+            gh release delete "$TAG" --yes || true
+            exit 0
+          fi
           if [ -f FULL_VIDEO.mp4 ] && [ "$(stat -c%s FULL_VIDEO.mp4)" -lt 2000000000 ]; then
             gh release upload "$TAG" FULL_VIDEO.mp4 --clobber
           fi
-          latest=true
-          title="Video $(date -u '+%Y-%m-%d %H:%M') UTC (run $GITHUB_RUN_NUMBER)"
-          head=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha 2>/dev/null || true)
-          if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
-            # A newer upload came in meanwhile: publish this one without marking it as the latest.
-            latest=false
-            title="$title, older upload"
-            { echo "_A newer upload came in while this was rendering. Use the newest release._"; echo; cat notes.md; } > notes.tmp
-            mv notes.tmp notes.md
-          fi
-          gh release edit "$TAG" --draft=false --latest="$latest" --notes-file notes.md --title "$title"
+          gh release edit "$TAG" --draft=false --latest --target "$head" --notes-file notes.md \
+            --title "Video $(date -u '+%Y-%m-%d %H:%M') UTC (run $GITHUB_RUN_NUMBER)"
