@@ -1,11 +1,10 @@
-# Render videos: turns the whiteboard .html files in this repository into MP4s.
+# Render videos: turns each whiteboard .html file in this repository into its own MP4 clip.
 #
-# Upload your .html files (Add file > Upload files). Every part is rendered at the
-# same time on GitHub's free servers. About 10-15 minutes later the videos are on
-# the Releases page: FULL_VIDEO.mp4 (all parts joined, in file-name order) plus
-# one MP4 per part. Parts that didn't change since last time are not rendered again,
-# even if you renamed them. If you upload more HTML while a run is going, the older run
-# finishes without doing anything and the newest upload makes the video.
+# Add or upload .html files at the top of the repository. Only the files you just added
+# or changed are rendered (about 4 minutes for an 80-second part). Each file gets its own
+# entry on the Releases page with its MP4, named after the file. Files that didn't change
+# are never rendered again. To make clips for files that don't have one yet:
+# Actions > Render videos > Run workflow.
 name: Render videos
 
 on:
@@ -20,6 +19,23 @@ env:
   FPS: '30'
   PLAYWRIGHT_VERSION: '1.63.0'
   FFMPEG_STATIC_VERSION: '5.2.0'
+  # File name -> clip name and release tag (same naming rules as render.mjs).
+  NAME_JS: >-
+    const p=require("path");const n=p.basename(process.argv[1]).replace(/\.html?$/i,"").replace(/[^A-Za-z0-9._-]+/g,"_").replace(/^[._]+/,"")||"part";console.log(n+"\t"+"clip-"+n.replace(/\./g,"_"))
+  # Render report -> the text shown on the clip's release page.
+  NOTES_JQ: |
+    def esc: tostring | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+    def secs: (. * 10 | round) / 10 | tostring;
+    if .ok then
+      (if ((.problems // []) | length) > 0 then
+         .problems[0] as $p
+         | "⚠ **Bug in scene \($p.scene) at \($p.t | secs) s:** \($p.msg | esc)\n\nThat scene may look wrong. Ask the AI to fix this part, then upload it again with the same name."
+       else "✓ Rendered fine." end)
+      + "\n\n\(.duration | secs) seconds · 1920×1080 · \(.fps) fps"
+      + (if .fonts == false then "\n\n⚠ The fonts did not load, so a fallback font was used." else "" end)
+    else
+      "✖ **Not rendered:** \(.error | esc)\n\nUpload the fixed file with the same name to try again."
+    end
   RENDER_JS: |
     #!/usr/bin/env node
     /*
@@ -372,64 +388,42 @@ env:
 
 jobs:
   plan:
-    name: Find the HTML files
+    name: Find new or changed HTML files
     runs-on: ubuntu-latest
     outputs:
-      go: ${{ steps.list.outputs.go }}
       files: ${{ steps.list.outputs.files }}
-      tag: ${{ steps.release.outputs.tag }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      BEFORE: ${{ github.event.before }}
     steps:
-      - name: Wait a minute in case more files are on the way
-        if: github.event_name == 'push'
-        run: sleep 60
       - uses: actions/checkout@v6
       - id: list
-        name: List the parts
+        name: List the files to render
         run: |
-          head=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha 2>/dev/null || true)
-          [ -n "$head" ] || head="$GITHUB_SHA"
-          # Count .html files changed by commits made after this one (empty or other commits don't count).
-          newer=0
-          if [ "$head" != "$GITHUB_SHA" ]; then
-            newer=$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...$head" \
-              --jq '[.files[]? | select((.filename | test("^[^/]+\\.html$")) or ((.previous_filename // "") | test("^[^/]+\\.html$")))] | length' 2>/dev/null || echo 0)
-          fi
-          case "$newer" in ''|*[!0-9]*) newer=0 ;; esac
-          if [ "$newer" != "0" ]; then
-            echo "::notice title=Nothing to do here::Newer HTML files were uploaded, so the run for that upload makes the video."
-            { echo "go=false"; echo "files=[]"; } >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "target=$head" >> "$GITHUB_OUTPUT"
           shopt -s nullglob
-          files=( *.html )
-          json=$(printf '%s\n' "${files[@]}" | sort -V | jq -Rnc '[inputs | select(length > 0)]')
-          echo "Found ${#files[@]} HTML file(s): $json"
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "${BEFORE//0/}" ] &&
+             changed=$(gh api "repos/$GH_REPO/compare/$BEFORE...$GITHUB_SHA" --jq '.files[] | select(.status != "removed") | .filename'); then
+            # An upload: only the .html files it added or changed, at the top of the repository.
+            printf '%s\n' "$changed" | grep -E '^[^/]+\.html$' > todo.txt || true
+          else
+            # Started by hand: every .html file that has no clip yet.
+            gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[].tag_name' > tags.txt || true
+            : > todo.txt
+            for f in *.html; do
+              tag=$(node -e "$NAME_JS" "$f" | cut -f2)
+              grep -qxF -- "$tag" tags.txt || printf '%s\n' "$f" >> todo.txt
+            done
+          fi
+          json=$(sort -V todo.txt | jq -Rnc '[inputs | select(length > 0)]')
+          echo "To render: $json"
           echo "files=$json" >> "$GITHUB_OUTPUT"
-          if [ "${#files[@]}" -gt 0 ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "go=false" >> "$GITHUB_OUTPUT"; fi
-      - id: release
-        name: Start a draft release for the videos
-        if: steps.list.outputs.go == 'true'
-        env:
-          TARGET: ${{ steps.list.outputs.target }}
-        run: |
-          # Remove unfinished drafts more than 3 hours old (left behind by stopped runs).
-          gh release list --limit 100 --json tagName,isDraft,createdAt \
-            --jq '.[] | select(.isDraft and (.tagName | startswith("render-")) and ((.createdAt | fromdateiso8601) < (now - 10800))) | .tagName' \
-            > old-drafts.txt || true
-          while read -r old; do gh release delete "$old" --yes || true; done < old-drafts.txt
-          tag="render-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" --draft --target "$TARGET" \
-            --title "Rendering... (run $GITHUB_RUN_NUMBER)" --notes "Rendering in progress."
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ "$json" = "[]" ]; then echo "::notice title=Nothing to render::No new or changed .html files."; fi
 
   render:
     name: ${{ matrix.file }}
     needs: plan
-    if: needs.plan.outputs.go == 'true'
+    if: needs.plan.outputs.files != '[]' && needs.plan.outputs.files != ''
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -438,30 +432,32 @@ jobs:
         file: ${{ fromJSON(needs.plan.outputs.files) }}
     env:
       FILE: ${{ matrix.file }}
-      TAG: ${{ needs.plan.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v6
       - id: key
-        name: Fingerprint this part
+        name: Fingerprint this file
         run: |
           printf '%s' "$RENDER_JS" > render.mjs
           h=$( { printf '%s\n' "$FPS"; cat -- render.mjs "$FILE"; } | sha256sum | cut -c1-40 )
           echo "key=mp4-$h" >> "$GITHUB_OUTPUT"
+          IFS=$'\t' read -r name tag < <(node -e "$NAME_JS" "$FILE")
+          { echo "name=$name"; echo "tag=$tag"; } >> "$GITHUB_OUTPUT"
       - id: cache
-        name: Reuse the video if this part didn't change
+        name: Reuse the clip if this file was rendered before
         uses: actions/cache/restore@v5
         with:
           path: out
           key: ${{ steps.key.outputs.key }}
-      - name: Give the reused video this file's name
+      - name: Give the reused clip this file's name
         if: steps.cache.outputs.cache-hit == 'true'
+        env:
+          NAME: ${{ steps.key.outputs.name }}
         run: |
           shopt -s nullglob
-          name=$(node -e 'const p=require("path");console.log(p.basename(process.argv[1]).replace(/\.html?$/i,"").replace(/[^A-Za-z0-9._-]+/g,"_").replace(/^[._]+/,"")||"part")' "$FILE")
           for ext in mp4 json; do
-            for f in out/*."$ext"; do [ "$f" = "out/$name.$ext" ] || mv -- "$f" "out/$name.$ext"; done
+            for f in out/*."$ext"; do [ "$f" = "out/$NAME.$ext" ] || mv -- "$f" "out/$NAME.$ext"; done
           done
           ls -l out
       - name: Install Chrome and ffmpeg
@@ -472,73 +468,38 @@ jobs:
       - name: Render
         if: steps.cache.outputs.cache-hit != 'true'
         run: node render.mjs "$FILE" --out out --fps "$FPS" --report --no-join
-      - name: Remember the video for next time
+      - name: Remember the clip for next time
         if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: out
           key: ${{ steps.key.outputs.key }}
-      - name: Add the video to the release
+      - name: Publish the clip
+        if: always() && steps.key.outcome == 'success'
+        env:
+          NAME: ${{ steps.key.outputs.name }}
+          TAG: ${{ steps.key.outputs.tag }}
         run: |
-          shopt -s nullglob
-          for f in out/*.mp4; do gh release upload "$TAG" "$f" --clobber; done
-      - name: Keep the report
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: report-${{ strategy.job-index }}
-          path: out/*.json
-          if-no-files-found: ignore
-          retention-days: 3
-
-  full:
-    name: Join into FULL_VIDEO.mp4
-    needs: [plan, render]
-    if: ${{ !cancelled() && needs.plan.outputs.go == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      FILES: ${{ needs.plan.outputs.files }}
-      TAG: ${{ needs.plan.outputs.tag }}
-      RELEASE_TAG: ${{ needs.plan.outputs.tag }}
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - name: Collect the reports
-        continue-on-error: true
-        uses: actions/download-artifact@v7
-        with:
-          pattern: report-*
-          merge-multiple: true
-          path: parts
-      - name: Collect the videos
-        run: |
-          mkdir -p parts
-          gh release download "$TAG" --pattern '*.mp4' --dir parts --clobber || echo "No videos to collect."
-      - name: Join the parts
-        run: |
-          printf '%s' "$RENDER_JS" > render.mjs
-          npm install --no-save --no-audit --no-fund --loglevel=error "ffmpeg-static@$FFMPEG_STATIC_VERSION"
-          node render.mjs --join parts --out . --expect "$FILES" --notes notes.md || true
-          [ -f notes.md ] || echo "Something went wrong. Open the Actions tab to see what happened." > notes.md
-      - name: Publish the release
-        run: |
-          head=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha 2>/dev/null || true)
-          [ -n "$head" ] || head="$GITHUB_SHA"
-          # Count .html files changed by commits made after this one (empty or other commits don't count).
-          newer=0
-          if [ "$head" != "$GITHUB_SHA" ]; then
-            newer=$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...$head" \
-              --jq '[.files[]? | select((.filename | test("^[^/]+\\.html$")) or ((.previous_filename // "") | test("^[^/]+\\.html$")))] | length' 2>/dev/null || echo 0)
-          fi
-          case "$newer" in ''|*[!0-9]*) newer=0 ;; esac
-          if [ "$newer" != "0" ]; then
-            echo "::notice title=Replaced by a newer upload::Newer HTML files were uploaded while this was rendering, so the run for that upload makes the video."
-            gh release delete "$TAG" --yes || true
+          # If this file was changed again or deleted meanwhile, that newer upload makes its own clip.
+          path=$(jq -rn --arg s "$FILE" '$s | @uri')
+          if cur=$(gh api "repos/$GH_REPO/contents/$path?ref=$GITHUB_REF_NAME" --jq .sha 2> err.txt); then
+            if [ "$cur" != "$(git hash-object -- "$FILE")" ]; then
+              echo "::notice title=Skipped $FILE::A newer version of this file was uploaded, and its own run makes the clip."
+              exit 0
+            fi
+          elif grep -q "Not Found" err.txt; then
+            echo "::notice title=Skipped $FILE::This file was deleted."
             exit 0
           fi
-          if [ -f FULL_VIDEO.mp4 ] && [ "$(stat -c%s FULL_VIDEO.mp4)" -lt 2000000000 ]; then
-            gh release upload "$TAG" FULL_VIDEO.mp4 --clobber
+          if [ -f "out/$NAME.json" ]; then
+            jq -r "$NOTES_JQ" "out/$NAME.json" > notes.md
+          else
+            echo "✖ **Not rendered.** Open the Actions tab to see what happened." > notes.md
           fi
-          gh release edit "$TAG" --draft=false --latest --target "$head" --notes-file notes.md \
-            --title "Video $(date -u '+%Y-%m-%d %H:%M') UTC (run $GITHUB_RUN_NUMBER)"
+          cat notes.md
+          files=()
+          if [ -f "out/$NAME.mp4" ]; then files=("out/$NAME.mp4"); fi
+          # One release per file: replace the old clip of this file, so the newest is on top.
+          gh release delete "$TAG" --yes --cleanup-tag 2> /dev/null || true
+          gh release create "$TAG" "${files[@]}" --target "$GITHUB_REF_NAME" --latest \
+            --title "${FILE%.html}" --notes-file notes.md
