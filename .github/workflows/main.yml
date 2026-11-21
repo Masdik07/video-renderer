@@ -1,0 +1,503 @@
+# Render videos: turns the whiteboard .html files in this repository into MP4s.
+#
+# Upload your .html files (Add file > Upload files). Every part is rendered at the
+# same time on GitHub's free servers. About 10-15 minutes later the videos are on
+# the Releases page: FULL_VIDEO.mp4 (all parts joined, in file-name order) plus
+# one MP4 per part. Parts that didn't change since last time are not rendered again.
+name: Render videos
+
+on:
+  push:
+    paths: ['*.html']
+  workflow_dispatch:
+
+concurrency:
+  group: render-videos
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  FPS: '30'
+  PLAYWRIGHT_VERSION: '1.63.0'
+  FFMPEG_STATIC_VERSION: '5.2.0'
+  RENDER_JS: |
+    #!/usr/bin/env node
+    /*
+      render.mjs - turns whiteboard-engine HTML files into MP4 videos, frame by frame.
+
+      It opens each HTML file in an invisible Chrome, sets the animation's own clock
+      (the engine's render(t)) to every frame time in turn and saves each frame, so the
+      video is perfectly smooth 1920x1080 with exactly the length written in the file.
+      Durations are read from the files themselves - nothing to type.
+
+      Usage
+        node render.mjs 01.html 02.html ...    -> 01.mp4, 02.mp4 ... + FULL_VIDEO.mp4 (all parts joined)
+        node render.mjs my-video-folder        -> every .html file in the folder, in name order
+      Options
+        --out <folder>    where the videos go (default: the folder of the HTML files)
+        --fps <n>         frames per second (default 30; 60 is smoother but takes 2x longer)
+        --workers <n>     browsers working in parallel (default: number of CPU cores, max 8)
+        --crf <n>         quality, lower = better and bigger (default 18)
+        --no-join         don't make FULL_VIDEO.mp4
+        --join <folder>   only join MP4s already rendered in <folder> into FULL_VIDEO.mp4
+      One-time setup
+        npm install playwright ffmpeg-static
+        npx playwright install chromium
+    */
+    import { spawn, spawnSync } from 'node:child_process';
+    import { once } from 'node:events';
+    import fs from 'node:fs';
+    import os from 'node:os';
+    import path from 'node:path';
+    import { createRequire } from 'node:module';
+    import { pathToFileURL } from 'node:url';
+
+    const require = createRequire(import.meta.url);
+    const CI = !!process.env.GITHUB_ACTIONS;
+    const TTY = !!process.stdout.isTTY && !CI;
+    const FULL = 'FULL_VIDEO.mp4';
+    const RELEASE_LIMIT = 2e9; // GitHub release files must be under 2 GiB
+
+    const fail = msg => { console.error(`\nERROR: ${msg}`); process.exit(1); };
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+    const safeName = f => path.basename(f).replace(/\.html?$/i, '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._]+/, '') || 'part';
+    const clock = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(1).padStart(4, '0')}`; };
+    const annotate = (kind, title, msg) => { if (CI) console.log(`::${kind} title=${title.replace(/[:,\r\n]/g, ' ')}::${msg.replace(/\r?\n/g, ' ')}`); };
+
+    // ---------- options ----------
+    const opt = { out: null, fps: 30, workers: 0, crf: 18, join: true, joinDir: null, expect: null, notes: null, report: false, preset: 'veryfast' };
+    const inputs = [];
+    {
+      const a = process.argv.slice(2);
+      for (let i = 0; i < a.length; i++) {
+        const k = a[i], val = () => (i + 1 < a.length ? a[++i] : fail(`${k} needs a value`));
+        if (k === '--out') opt.out = val();
+        else if (k === '--fps') opt.fps = Number(val());
+        else if (k === '--workers') opt.workers = Number(val());
+        else if (k === '--crf') opt.crf = Number(val());
+        else if (k === '--preset') opt.preset = val();
+        else if (k === '--no-join') opt.join = false;
+        else if (k === '--join') opt.joinDir = val();
+        else if (k === '--expect') opt.expect = val();
+        else if (k === '--notes') opt.notes = val();
+        else if (k === '--report') opt.report = true;
+        else if (k === '-h' || k === '--help') { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('*/')[0]); process.exit(0); }
+        else if (k.startsWith('--')) fail(`Unknown option ${k}`);
+        else inputs.push(k);
+      }
+      if (!(opt.fps >= 1 && opt.fps <= 120)) fail('--fps must be between 1 and 120');
+      if (!(opt.crf >= 0 && opt.crf <= 51)) fail('--crf must be between 0 and 51');
+      const cores = (os.availableParallelism ? os.availableParallelism() : os.cpus().length) || 2;
+      opt.workers = Math.round(opt.workers) || Math.min(8, Math.max(2, cores));
+    }
+
+    // ---------- tools ----------
+    function findFfmpeg() {
+      const c = [process.env.FFMPEG_PATH];
+      try { c.push(require('ffmpeg-static')); } catch {}
+      c.push('ffmpeg');
+      for (const p of c) if (p && spawnSync(p, ['-hide_banner', '-version']).status === 0) return p;
+      fail('ffmpeg not found. Run:  npm install ffmpeg-static');
+    }
+    function loadChromium() {
+      for (const m of ['playwright', 'playwright-core']) { try { return require(m).chromium; } catch {} }
+      fail('Playwright not found. Run:  npm install playwright   and then:  npx playwright install chromium');
+    }
+    const FFMPEG = findFfmpeg();
+
+    function startEncoder(file) {
+      const args = ['-hide_banner', '-loglevel', 'error', '-y',
+        '-f', 'image2pipe', '-framerate', String(opt.fps), '-c:v', 'mjpeg', '-i', 'pipe:0',
+        // JPEG frames are BT.601 full range: convert the matrix so the video is true BT.709 (no colour shift)
+        '-vf', 'colorspace=all=bt709:iall=bt601-6-625:irange=pc:range=tv:format=yuv420p:fast=1',
+        '-c:v', 'libx264', '-preset', opt.preset, '-crf', String(opt.crf), '-tune', 'animation',
+        '-g', String(Math.round(opt.fps)), // a keyframe every second: smooth scrubbing in editors
+        '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv',
+        '-movflags', '+faststart', '-f', 'mp4', file];
+      const p = spawn(FFMPEG, args, { stdio: ['pipe', 'ignore', 'pipe'] });
+      let log = '';
+      p.stderr.on('data', d => { log = (log + d).slice(-3000); });
+      p.stdin.on('error', () => {});
+      p.on('error', e => { log += String(e); });
+      const exited = new Promise(r => p.on('close', code => r({ code })));
+      const died = r => new Error(`ffmpeg stopped (code ${r.code}): ${log.trim() || 'no message'}`);
+      return {
+        async write(buf) {
+          if (p.exitCode !== null) throw died({ code: p.exitCode });
+          if (!p.stdin.write(buf)) {
+            const r = await Promise.race([once(p.stdin, 'drain').then(() => null), exited]);
+            if (r) throw died(r);
+          }
+        },
+        async end() { p.stdin.end(); const r = await exited; if (r.code !== 0) throw died(r); },
+        kill() { try { p.kill('SIGKILL'); } catch {} },
+      };
+    }
+
+    // ---------- one browser that can draw any frame of one file ----------
+    function pageSetup() {
+      // The engine normally plays in real time with requestAnimationFrame.
+      // Switch that clock off: this script sets the time of every frame itself.
+      window.requestAnimationFrame = () => 0;
+      window.cancelAnimationFrame = () => {};
+      window.__frame = t => { try { render(t); return ''; } catch (e) { return String((e && e.message) || e); } };
+    }
+
+    async function openWorker(chromium, url) {
+      const browser = await chromium.launch({ args: ['--force-color-profile=srgb', '--disable-gpu', '--hide-scrollbars', '--mute-audio'] });
+      try {
+        const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+        const page = await ctx.newPage();
+        const errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        await page.addInitScript(pageSetup);
+        await page.goto(url, { waitUntil: 'load', timeout: 60000 });
+        const started = await page.waitForFunction(() => { const w = document.getElementById('w'); return !!w && w.style.opacity === '1'; },
+          null, { timeout: 20000, polling: 100 }).then(() => true, () => false);
+        if (!started) {
+          throw new Error(errors.length
+            ? `the file's code crashed while loading (${errors[0].split('\n')[0]}). The file is probably cut off or has a typo - ask the AI to send it again.`
+            : `the animation never started. The file is probably cut off or not made with the whiteboard engine.`);
+        }
+        await page.evaluate(() => document.fonts.ready);
+        const info = await page.evaluate(() => ({
+          dur: typeof TOT === 'number' ? TOT : 0,
+          scenes: typeof SC !== 'undefined' && Array.isArray(SC) ? SC.map(s => [s.t0, s.d]) : [],
+          fonts: !!document.fonts && document.fonts.check('700 80px Kalam') && document.fonts.check('80px "Permanent Marker"'),
+          ok: typeof render === 'function',
+        }));
+        if (!info.ok || !(info.dur > 0) || !Number.isFinite(info.dur)) throw new Error('no animation found in this file (no scenes, or not made with the whiteboard engine).');
+        const cdp = await ctx.newCDPSession(page);
+        return {
+          info,
+          async frame(t) {
+            const r = await cdp.send('Runtime.evaluate', { expression: `__frame(${t})`, returnByValue: true });
+            const err = r.exceptionDetails ? String(r.exceptionDetails.exception?.description || r.exceptionDetails.text) : r.result.value;
+            const shot = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 95, optimizeForSpeed: true });
+            return { jpg: Buffer.from(shot.data, 'base64'), err };
+          },
+          close: () => browser.close().catch(() => {}),
+        };
+      } catch (e) { await browser.close().catch(() => {}); throw e; }
+    }
+
+    // ---------- render one HTML file to MP4 ----------
+    async function renderFile(chromium, file, outDir) {
+      const name = safeName(file), mp4 = path.join(outDir, name + '.mp4'), tmp = mp4 + '.part';
+      const label = path.basename(file);
+      const url = pathToFileURL(path.resolve(file)).href;
+      const t0 = Date.now();
+      const workers = [];
+      let enc = null;
+      try {
+        // A browser never runs a <script> that isn't closed, so a cut-off file just shows nothing.
+        if (!/<\/script>\s*(<\/body>\s*)?(<\/html>\s*)?$/i.test(fs.readFileSync(file, 'utf8'))) {
+          throw new Error('the file is cut off: it doesn\'t end with </script></body></html>. Ask the AI for the complete file.');
+        }
+        workers.push(await openWorker(chromium, url));
+        const { dur, scenes, fonts } = workers[0].info;
+        const N = Math.max(1, Math.round(dur * opt.fps));
+        const K = Math.max(1, Math.min(opt.workers, Math.ceil(N / 60)));
+        workers.push(...await Promise.all(Array.from({ length: K - 1 }, () => openWorker(chromium, url))));
+        console.log(`${label}: ${clock(dur)} long, ${scenes.length} scenes, ${N} frames${fonts ? '' : '  (WARNING: fonts did not load - check the internet connection)'}`);
+
+        const sceneAt = t => { let k = 0; while (k < scenes.length - 1 && t >= scenes[k][0] + scenes[k][1]) k++; return k + 1; };
+        const errs = new Map();
+        enc = startEncoder(tmp);
+        const ready = new Map();
+        let nextGrab = 0, nextWrite = 0, done = 0, fatal = null, chain = Promise.resolve();
+        const pump = () => (chain = chain.then(async () => {
+          while (ready.has(nextWrite)) { const b = ready.get(nextWrite); ready.delete(nextWrite); nextWrite++; await enc.write(b); }
+        }).catch(e => { fatal = fatal || e; }));
+        let lastLog = 0, lastPct = -10;
+        const progress = () => {
+          const now = Date.now(), pct = Math.floor(done / N * 100);
+          if (done < N && (TTY ? now - lastLog < 250 : pct < lastPct + 10)) return;
+          lastLog = now; lastPct = pct - (pct % 10);
+          const el = (now - t0) / 1000, rate = done / Math.max(el, 0.001);
+          const line = `  ${label}  ${String(pct).padStart(3)}%  ${rate.toFixed(1)} frames/s  ${done < N ? `about ${clock((N - done) / Math.max(rate, 0.001))} left` : ''}`;
+          if (TTY) process.stdout.write('\r' + line.padEnd(79)); else if (done < N) console.log(line);
+        };
+        await Promise.all(workers.map(async w => {
+          for (;;) {
+            if (fatal) throw fatal;
+            const i = nextGrab++;
+            if (i >= N) return;
+            while (!fatal && i - nextWrite > 6 * K) await sleep(2);
+            if (fatal) throw fatal;
+            const t = i / opt.fps;
+            const { jpg, err } = await w.frame(t);
+            if (err) {
+              const key = err.split('\n')[0].slice(0, 240), e = errs.get(key);
+              if (e) e.count++; else errs.set(key, { msg: key, t, scene: sceneAt(t), count: 1 });
+            }
+            ready.set(i, jpg);
+            await pump();
+            done++;
+            progress();
+          }
+        }));
+        await chain;
+        if (fatal) throw fatal;
+        await enc.end();
+        enc = null;
+        fs.renameSync(tmp, mp4);
+        if (TTY) process.stdout.write('\r' + ' '.repeat(79) + '\r');
+        const secs = (Date.now() - t0) / 1000;
+        const problems = [...errs.values()].sort((a, b) => a.t - b.t);
+        console.log(`  saved ${path.basename(mp4)}  (${(fs.statSync(mp4).size / 1048576).toFixed(1)} MB, took ${clock(secs)})`);
+        for (const p of problems) {
+          const m = `scene ${p.scene} at ${clock(p.t)}: ${p.msg}`;
+          console.log(`  WARNING: a drawing bug in ${label}, ${m} (that scene may look wrong; ask the AI to fix it)`);
+          annotate('warning', `Bug in ${label}`, m);
+        }
+        if (!fonts) annotate('warning', `Fonts in ${label}`, 'Google Fonts did not load, a fallback font was used.');
+        return { file: label, name, ok: true, duration: N / opt.fps, frames: N, fps: opt.fps, scenes: scenes.length, fonts, problems, seconds: secs };
+      } catch (e) {
+        if (TTY) process.stdout.write('\n');
+        const msg = String(e && e.message || e).split('\n')[0];
+        console.log(`  FAILED ${label}: ${msg}`);
+        annotate('error', `${label} failed`, msg);
+        try { fs.rmSync(tmp, { force: true }); } catch {}
+        return { file: label, name, ok: false, error: msg };
+      } finally {
+        if (enc) enc.kill();
+        await Promise.all(workers.map(w => w.close()));
+      }
+    }
+
+    // ---------- join parts into one video ----------
+    async function join(mp4s, outFile) {
+      const list = outFile + '.txt';
+      fs.writeFileSync(list, mp4s.map(f => `file '${path.resolve(f).replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n') + '\n');
+      const tmp = outFile + '.part';
+      const r = spawnSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list,
+        '-c', 'copy', '-movflags', '+faststart', '-f', 'mp4', tmp], { encoding: 'utf8' });
+      fs.rmSync(list, { force: true });
+      if (r.status !== 0) { fs.rmSync(tmp, { force: true }); throw new Error(`joining failed: ${(r.stderr || r.error || '').toString().trim()}`); }
+      fs.renameSync(tmp, outFile);
+    }
+
+    function writeNotes(file, parts, full) {
+      const tag = process.env.RELEASE_TAG, repo = process.env.GITHUB_REPOSITORY, srv = process.env.GITHUB_SERVER_URL || 'https://github.com';
+      const total = parts.reduce((s, p) => s + (p.rep && p.rep.ok ? p.rep.duration : 0), 0);
+      const fps = (parts.find(p => p.rep && p.rep.fps) || {}).rep?.fps || opt.fps;
+      const cell = s => String(s).replace(/\|/g, '/').replace(/\r?\n/g, ' ').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const L = [];
+      if (full.ok && !full.tooBig) {
+        L.push(`## ▶ FULL_VIDEO.mp4 · ${clock(total)} · ${parts.length} parts · 1920x1080 ${fps} fps`);
+        if (tag && repo) L.push('', `**[Download the full video](${srv}/${repo}/releases/download/${tag}/${FULL})**`);
+      } else if (full.tooBig) {
+        L.push(`## Parts are ready (${clock(total)} in total)`, '', 'The joined video is over 2 GB, which GitHub can\'t attach. Put the parts one after another in your editor.');
+      } else {
+        L.push(`## ⚠ ${full.missing} part(s) failed, so there is no full video yet`, '', 'Fix the failed part(s) and upload them again. Finished parts are kept and won\'t be rendered again.');
+      }
+      L.push('', '| Part | Length | Status |', '|---|---|---|');
+      for (const p of parts) {
+        const r = p.rep;
+        let st;
+        if (!r) st = fs.existsSync(p.mp4) ? '✓' : '✖ not rendered';
+        else if (!r.ok) st = `✖ ${cell(r.error)}`;
+        else st = [r.problems && r.problems.length ? `⚠ bug in scene ${r.problems[0].scene} at ${clock(r.problems[0].t)}: ${cell(r.problems[0].msg)}` : '✓',
+          r.fonts === false ? '⚠ fonts did not load' : ''].filter(Boolean).join(' · ');
+        L.push(`| ${cell(p.name)} | ${r && r.ok ? clock(r.duration) : '–'} | ${st} |`);
+      }
+      fs.writeFileSync(file, L.join('\n') + '\n');
+    }
+
+    async function joinMode(dir) {
+      if (!fs.existsSync(dir)) fail(`Folder not found: ${dir}`);
+      let names;
+      if (opt.expect) {
+        let list; try { list = JSON.parse(opt.expect); } catch { list = opt.expect.split(/[\n,]+/); }
+        names = [...new Set(list.map(s => String(s).trim()).filter(Boolean).map(safeName))];
+      } else {
+        names = fs.readdirSync(dir).filter(f => /\.mp4$/i.test(f) && f !== FULL).map(f => f.replace(/\.mp4$/i, ''));
+      }
+      names.sort(natural);
+      const readRep = n => { try { return JSON.parse(fs.readFileSync(path.join(dir, n + '.json'), 'utf8')); } catch { return null; } };
+      const parts = names.map(n => ({ name: n, mp4: path.join(dir, n + '.mp4'), rep: readRep(n) }));
+      const have = parts.filter(p => fs.existsSync(p.mp4));
+      const outFile = path.join(opt.out || dir, FULL);
+      const full = { ok: false, tooBig: false, missing: parts.length - have.length };
+      if (!parts.length) console.log('No parts found.');
+      else if (full.missing) console.log(`Not joining: ${full.missing} part(s) missing: ${parts.filter(p => !fs.existsSync(p.mp4)).map(p => p.name).join(', ')}`);
+      else {
+        await join(have.map(p => p.mp4), outFile);
+        full.ok = true;
+        full.tooBig = fs.statSync(outFile).size >= RELEASE_LIMIT;
+        console.log(`Joined ${have.length} parts into ${outFile} (${(fs.statSync(outFile).size / 1048576).toFixed(0)} MB)`);
+      }
+      if (opt.notes) writeNotes(opt.notes, parts, full);
+      if (!full.ok && parts.length) process.exitCode = 1;
+    }
+
+    // ---------- main ----------
+    async function main() {
+      if (opt.joinDir) return joinMode(opt.joinDir);
+      if (!inputs.length) fail('Give me HTML files or a folder. Example:  node render.mjs my-video-folder');
+      const files = [];
+      for (const inp of inputs) {
+        if (!fs.existsSync(inp)) fail(`Not found: ${inp}`);
+        if (fs.statSync(inp).isDirectory()) {
+          const found = fs.readdirSync(inp).filter(f => /\.html?$/i.test(f)).map(f => path.join(inp, f));
+          if (!found.length) fail(`No .html files in ${inp}`);
+          files.push(...found);
+        } else files.push(inp);
+      }
+      files.sort((a, b) => natural(path.basename(a), path.basename(b)));
+      const seen = new Set();
+      for (const f of files) { const n = safeName(f); if (seen.has(n)) fail(`Two files would both become ${n}.mp4 - rename one.`); seen.add(n); }
+      const outDir = opt.out || path.dirname(files[0]);
+      fs.mkdirSync(outDir, { recursive: true });
+      const chromium = loadChromium();
+      console.log(`Rendering ${files.length} file(s) at ${opt.fps} fps with ${opt.workers} browsers in parallel -> ${path.resolve(outDir)}`);
+      const t0 = Date.now(), results = [];
+      for (const f of files) {
+        const r = await renderFile(chromium, f, outDir);
+        results.push(r);
+        if (opt.report) fs.writeFileSync(path.join(outDir, r.name + '.json'), JSON.stringify(r, null, 1));
+      }
+      const ok = results.filter(r => r.ok), bad = results.filter(r => !r.ok);
+      console.log(`\nDone in ${clock((Date.now() - t0) / 1000)}: ${ok.length} rendered${bad.length ? `, ${bad.length} FAILED (${bad.map(r => r.file).join(', ')})` : ''}.`);
+      if (opt.join && files.length > 1) {
+        if (bad.length) console.log('Not making FULL_VIDEO.mp4 because some parts failed.');
+        else { const out = path.join(outDir, FULL); await join(ok.map(r => path.join(outDir, r.name + '.mp4')), out); console.log(`Joined all parts into ${out}`); }
+      }
+      if (bad.length) process.exitCode = 1;
+    }
+
+    main().catch(e => fail(e && e.stack || String(e)));
+
+jobs:
+  plan:
+    name: Find the HTML files
+    runs-on: ubuntu-latest
+    outputs:
+      files: ${{ steps.list.outputs.files }}
+      tag: ${{ steps.release.outputs.tag }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Wait a minute in case more files are on the way
+        if: github.event_name == 'push'
+        run: sleep 60
+      - uses: actions/checkout@v4
+      - id: list
+        name: List the parts
+        run: |
+          shopt -s nullglob
+          files=( *.html )
+          json=$(printf '%s\n' "${files[@]}" | sort -V | jq -Rnc '[inputs | select(length > 0)]')
+          echo "Found ${#files[@]} HTML file(s): $json"
+          echo "files=$json" >> "$GITHUB_OUTPUT"
+      - id: release
+        name: Start a draft release for the videos
+        if: steps.list.outputs.files != '[]'
+        run: |
+          # Remove unfinished drafts left behind by cancelled runs.
+          gh release list --limit 100 --json tagName,isDraft \
+            --jq '.[] | select(.isDraft and (.tagName | startswith("render-"))) | .tagName' |
+            while read -r old; do gh release delete "$old" --yes || true; done
+          tag="render-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" --draft --target "$GITHUB_SHA" \
+            --title "Rendering... (run $GITHUB_RUN_NUMBER)" --notes "Rendering in progress."
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  render:
+    name: ${{ matrix.file }}
+    needs: plan
+    if: needs.plan.outputs.files != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        file: ${{ fromJSON(needs.plan.outputs.files) }}
+    env:
+      FILE: ${{ matrix.file }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: key
+        name: Fingerprint this part
+        run: |
+          printf '%s' "$RENDER_JS" > render.mjs
+          h=$( { printf '%s\n%s\n' "$FILE" "$FPS"; cat -- render.mjs "$FILE"; } | sha256sum | cut -c1-40 )
+          echo "key=mp4-$h" >> "$GITHUB_OUTPUT"
+      - id: cache
+        name: Reuse the video if this part didn't change
+        uses: actions/cache/restore@v4
+        with:
+          path: out
+          key: ${{ steps.key.outputs.key }}
+      - name: Install Chrome and ffmpeg
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          npm install --no-save --no-audit --no-fund --loglevel=error "playwright@$PLAYWRIGHT_VERSION" "ffmpeg-static@$FFMPEG_STATIC_VERSION"
+          npx playwright install --with-deps --only-shell chromium
+      - name: Render
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: node render.mjs "$FILE" --out out --fps "$FPS" --report --no-join
+      - name: Remember the video for next time
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: out
+          key: ${{ steps.key.outputs.key }}
+      - name: Add the video to the release
+        run: |
+          shopt -s nullglob
+          for f in out/*.mp4; do gh release upload "$TAG" "$f" --clobber; done
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ strategy.job-index }}
+          path: out/*.json
+          if-no-files-found: ignore
+          retention-days: 3
+
+  full:
+    name: Join into FULL_VIDEO.mp4
+    needs: [plan, render]
+    if: ${{ !cancelled() && needs.plan.outputs.files != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      FILES: ${{ needs.plan.outputs.files }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Collect the reports
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: report-*
+          merge-multiple: true
+          path: parts
+      - name: Collect the videos
+        run: |
+          mkdir -p parts
+          gh release download "$TAG" --pattern '*.mp4' --dir parts --clobber || echo "No videos to collect."
+      - name: Join the parts
+        run: |
+          printf '%s' "$RENDER_JS" > render.mjs
+          npm install --no-save --no-audit --no-fund --loglevel=error "ffmpeg-static@$FFMPEG_STATIC_VERSION"
+          node render.mjs --join parts --out . --expect "$FILES" --notes notes.md || true
+          [ -f notes.md ] || echo "Something went wrong. Open the Actions tab to see what happened." > notes.md
+      - name: Publish the release
+        run: |
+          if [ -f FULL_VIDEO.mp4 ] && [ "$(stat -c%s FULL_VIDEO.mp4)" -lt 2000000000 ]; then
+            gh release upload "$TAG" FULL_VIDEO.mp4 --clobber
+          fi
+          gh release edit "$TAG" --draft=false --latest --notes-file notes.md \
+            --title "Video $(date -u '+%Y-%m-%d %H:%M') UTC (run $GITHUB_RUN_NUMBER)"
