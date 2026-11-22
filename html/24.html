@@ -1,0 +1,238 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>&#8203;</title>
+<link href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Permanent+Marker&display=block" rel="stylesheet">
+<style>html,body{margin:0;height:100%;background:#efe9db;overflow:hidden;cursor:none}#w{position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;background:#f3eee2;opacity:0}svg{display:block}text{font-family:Kalam,'Comic Sans MS',cursive;font-weight:700}.mk{font-family:'Permanent Marker',Kalam,cursive;font-weight:400}</style></head><body><div id="w"><svg id="v" viewBox="0 0 1920 1080" width="1920" height="1080" xmlns="http://www.w3.org/2000/svg"><g id="S"></g></svg></div>
+<script>
+const C={},$=i=>C[i]||(C[i]=document.getElementById(i));
+const cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,L=(a,b,u)=>a+(b-a)*u,f1=n=>Math.round(n*10)/10;
+const EZ={l:u=>u,io:u=>u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2,o:u=>1-Math.pow(1-u,3),i:u=>u*u*u,x:u=>u>=1?1:1-Math.pow(2,-10*u),b:u=>{const c=1.9;return 1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2)},e:u=>u<=0?0:u>=1?1:Math.pow(2,-9*u)*Math.sin((u*9-.75)*2.094)+1};
+const U=(t,a,b,e='o')=>EZ[e](cl((t-a)/(b-a)));
+const K=(t,k,e='io')=>{if(t<=k[0][0])return k[0][1];for(let i=1;i<k.length;i++)if(t<k[i][0]){const a=k[i-1],b=k[i];return L(a[1],b[1],EZ[b[2]||e]((t-a[0])/(b[0]-a[0])))}return k[k.length-1][1]};
+const T=(i,x=0,y=0,s=1,r=0,o=1,sy=s)=>{const e=typeof i=='string'?$(i):i;e.setAttribute('transform',`translate(${f1(x)} ${f1(y)}) rotate(${f1(r)}) scale(${s.toFixed(4)} ${sy.toFixed(4)})`);e.setAttribute('opacity',o.toFixed(3))};
+const O=(i,o)=>$(i).setAttribute('opacity',cl(o).toFixed(3));
+const D=(i,u)=>{const e=$(i);e.setAttribute('stroke-dasharray','1 1');e.setAttribute('stroke-dashoffset',(1-cl(u)).toFixed(4))};
+const X=(i,s)=>{const e=$(i);if(e.textContent!==s)e.textContent=s};
+const money=v=>'$'+Math.round(v).toLocaleString('en-US');
+const R=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+const CAM=(t,k)=>{let a=k[0],b=a,u=0;if(t>k[0][0])for(let i=1;i<k.length;i++){if(t<k[i][0]){a=k[i-1];b=k[i];u=EZ[b[4]||'io']((t-a[0])/(b[0]-a[0]));break}a=b=k[i]}return{x:L(a[1],b[1],u),y:L(a[2],b[2],u),s:a[3]*Math.pow(b[3]/a[3],u)}};
+const LAY=(i,c,f=1)=>$(i).setAttribute('transform',`translate(960 540) scale(${(1+(c.s-1)*f).toFixed(4)}) translate(${f1(-(960+(c.x-960)*f))} ${f1(-(540+(c.y-540)*f))})`);
+const BG=(id,k,o={})=>{const r=R(o.seed||7),x0=-2600,y0=-2000,w=o.w||1920,h=o.h||1080,W=w+5200,H=h+4000,fy=o.floor,PC='#8a7a58';
+ let f=`<defs><radialGradient id="${id}g" gradientUnits="userSpaceOnUse" cx="${w/2}" cy="${h*.45}" r="${Math.max(w,h)*.9}"><stop offset="0" stop-color="#faf7ef"/><stop offset=".6" stop-color="#f1ecdf"/><stop offset="1" stop-color="#e4dcc9"/></radialGradient><pattern id="${id}n" width="230" height="230" patternUnits="userSpaceOnUse">`;
+ for(let i=0;i<26;i++)f+=`<circle cx="${(r()*230)|0}" cy="${(r()*230)|0}" r="${(.6+r()*1.3).toFixed(1)}" fill="#5a4a30" fill-opacity="${(.05+r()*.08).toFixed(2)}"/>`;
+ f+=`</pattern><pattern id="${id}h" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><path d="M0 11H22" stroke="#2a2a2a" stroke-opacity=".16" stroke-width="2.4"/></pattern></defs><rect x="${x0}" y="${y0}" width="${W}" height="${H}" fill="url(#${id}g)"/>`;
+ let m=`<rect x="${x0}" y="${y0}" width="${W}" height="${H}" fill="url(#${id}n)"/>`;
+ const n=o.n||14,PT=[];for(let i=0;i<n;i++){const x=(r()*(w+1600)-800)|0,y=(r()*(h+800)-400)|0,sz=6+r()*10;PT.push([x,y,(r()*180)|0,r()*6]);
+  m+=`<g id="${id}d${i}"><path d="M${f1(-sz/2)} 0Q0 ${f1(sz/5)} ${f1(sz/2)} 0" fill="none" stroke="${PC}" stroke-width="3" stroke-linecap="round" opacity=".25"/></g>`}
+ if(fy!=null){let g=`M${x0} ${fy}`;for(let x=x0+200;x<=x0+W;x+=200)g+=`Q${x-100} ${f1(fy+(r()-.5)*9)} ${x} ${f1(fy+(r()-.5)*5)}`;m+=`<rect x="${x0}" y="${fy}" width="${W}" height="2400" fill="#dccfae" opacity=".35"/><rect x="${x0}" y="${fy+4}" width="${W}" height="56" fill="url(#${id}h)"/><path d="${g}" fill="none" stroke="#2a2a2a" stroke-width="5" stroke-linecap="round"/>`}
+ return{far:f,mid:m,live:t=>{for(let i=0;i<n;i++){const p=PT[i];T(id+'d'+i,p[0]+Math.sin(t*.5+p[3])*4,p[1]+Math.sin(t*.35+p[3])*3,1,p[2])}}}};
+const IN=(i,t,a,x,y,k='rise',d=.7,s=1)=>{const u=cl((t-a)/d),q=k=='spring'?EZ.e(u):EZ.b(u),o=EZ.o(cl(u*2.5));if(k=='rise')T(i,x,y+(1-q)*70,s,0,o);else if(k=='spring')T(i,x,y,s*(.2+.8*q),0,o);else if(k=='drop')T(i,x,y-(1-q)*260,s,0,o);else if(k=='left')T(i,x-(1-q)*220,y,s,0,o);else if(k=='right')T(i,x+(1-q)*220,y,s,0,o);else if(k=='swing')T(i,x,y,s,(1-q)*-28,o);else if(k=='stamp')T(i,x,y,s*L(2.6,1,EZ.o(u)),0,o)};
+const TW=(s,f)=>s.length*f*.58;
+const PILL=(i,s,f,fg,bg,a='middle')=>{const w=TW(s,f)+f*1.1,h=f*1.25,x=a=='middle'?-w/2:a=='end'?-w:0;return `<g id="${i}"><path d="M${f1(x+3)} ${f1(-h*.62)}L${f1(x+w)} ${f1(-h*.68)}L${f1(x+w-5)} ${f1(h*.4)}L${f1(x)} ${f1(h*.45)}Z" fill="${bg}" opacity=".9"/><text x="${f1(x+w/2)}" y="${f1(f*.3)}" text-anchor="middle" font-size="${f}" fill="${fg}">${s}</text></g>`};
+const SHD=(x,y,w,o=.3)=>`<ellipse cx="${x}" cy="${y}" rx="${w/2}" ry="${(w/12)|0}" fill="#2a2a2a" opacity="${(o*.4).toFixed(3)}"/>`;
+const VIG=`<defs><radialGradient id="vg" cx=".5" cy=".46" r=".8"><stop offset=".55" stop-color="#7a6644" stop-opacity="0"/><stop offset="1" stop-color="#7a6644" stop-opacity=".2"/></radialGradient></defs><rect width="1920" height="1080" fill="url(#vg)" pointer-events="none"/><g fill="none" stroke="#3b3b3b" stroke-width="4" stroke-linecap="round" opacity=".6" pointer-events="none"><path d="M58 50Q960 42 1866 47M1859 38Q1866 540 1861 1040M1870 1033Q960 1040 52 1036M60 1044Q54 540 61 42"/><path d="M96 58Q700 54 1240 56" opacity=".35"/></g>`;
+const INKC='#2a2a2a';
+const RL=(x1,y1,x2,y2,s=1)=>{const r=R(s*7919+3),m=1.5+Math.hypot(x2-x1,y2-y1)*.012,j=()=>(r()-.5)*2*m;return `M${f1(x1+j())} ${f1(y1+j())}Q${f1((x1+x2)/2+j()*1.5)} ${f1((y1+y2)/2+j()*1.5)} ${f1(x2+j())} ${f1(y2+j())}`};
+const RR=(x,y,w,h,s=1)=>{const r=R(s*7919+11),j=(m=3)=>(r()-.5)*2*m,p=[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]];let d=`M${f1(x+j())} ${f1(y+j())}`;for(let i=1;i<5;i++){const a=p[i-1],b=p[i];d+=`Q${f1((a[0]+b[0])/2+j(5))} ${f1((a[1]+b[1])/2+j(5))} ${f1(b[0]+j())} ${f1(b[1]+j())}`}return d+`L${f1(x+Math.min(w*.15,34))} ${f1(y+j(3))}`};
+const RC=(cx,cy,rx,ry=rx,s=1)=>{const r=R(s*7919+29),a0=r()*6.28,n=18,P=[];for(let i=0;i<=n;i++){const a=a0+i/n*6.28*1.07,k=1+(r()-.5)*.05;P.push([cx+Math.cos(a)*rx*k,cy+Math.sin(a)*ry*k])}const M=(a,b)=>f1((a[0]+b[0])/2)+' '+f1((a[1]+b[1])/2);let d=`M${f1(P[0][0])} ${f1(P[0][1])}L${M(P[0],P[1])}`;for(let i=1;i<n;i++)d+=`Q${f1(P[i][0])} ${f1(P[i][1])} ${M(P[i],P[i+1])}`;return d+`L${f1(P[n][0])} ${f1(P[n][1])}`};
+const SK=(i,d,fill='none',sw=5,col=INKC)=>`<g id="${i}">${fill!='none'?`<path id="${i}f" d="${d}" fill="${fill}" transform="translate(6 5)"/>`:''}<path id="${i}o" d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></g>`;
+const DW=(i,t,a,d=.8)=>{D(i+'o',U(t,a,a+d,'io'));if($(i+'f'))O(i+'f',U(t,a+d*.5,a+d+.25))};
+const WT=(i,s,f,fill=INKC,a='middle',cls='')=>{const w=TW(s,f)*1.15+f*.6,x=a=='middle'?-w/2:a=='end'?-w+f*.3:-f*.3;return `<g id="${i}"><clipPath id="${i}c"><rect id="${i}k" x="${f1(x)}" y="${f1(-f*1.15)}" width="${f1(w)}" height="${f1(f*1.7)}"/></clipPath><text clip-path="url(#${i}c)" text-anchor="${a}" font-size="${f}" fill="${fill}"${cls?` class="${cls}"`:''}>${s}</text></g>`};
+const WR=(i,u)=>{const k=$(i+'k'),x=+k.getAttribute('x');k.setAttribute('transform',`translate(${x} 0) scale(${Math.max(cl(u),.0001).toFixed(4)} 1) translate(${-x} 0)`)};
+const OUT='#2a2a2a',SKIN='#fffdf6',INK='#2a2a2a';
+const EXP={n:['M-9 -196H9',0,1,[0,0,0,0,0]],happy:['M-11 -199Q0 -186 11 -199',0,1,[-4,-8,-4,8,1]],sad:['M-10 -191Q0 -200 10 -191',0,1,[0,14,0,-14,1]],shocked:['',1,1.45,[-9,0,-9,0,1]],afraid:['M-11 -194q3.7 -5 7.3 0t7.3 0t7.3 0',0,1.25,[-6,16,-6,-16,1]],confused:['M-9 -193L9 -199',0,1,[-8,-10,2,6,1]],angry:['M-10 -192Q0 -198 10 -192',0,1,[2,-20,2,20,1]],thinking:['M-4 -196H8',0,1,[-9,-6,0,4,1]],smile:['M-9 -198Q0 -191 9 -198',0,1,[0,0,0,0,0]],laugh:['M-12 -200Q0 -182 12 -200Z',0,.8,[-6,-8,-6,8,1]],worried:['M-9 -192Q0 -197 9 -192',0,1.1,[-4,-14,-4,14,1]],surprised:['',1,1.3,[-12,0,-12,0,1]],proud:['M-11 -199Q0 -189 11 -199',0,.9,[-3,-6,-3,6,1]],sleepy:['M-5 -195H5',0,.45,[4,0,4,0,1]],determined:['M-9 -195H9',0,1,[3,12,3,-12,1]],relieved:['M-10 -197Q0 -190 10 -197',0,.85,[-6,-6,-6,6,1]]};
+const POSE={idle:[6,8,6,8,0,0],point:[6,10,100,0,4,2],pointup:[6,10,155,0,-3,0],present:[6,10,50,-60,3,0],explain:[25,100,45,-50,-3,0],shrug:[35,-65,35,-65,8,0],think:[6,10,15,160,-8,0],worry:[15,140,15,140,-4,0],facepalm:[6,10,20,170,14,3],cheer:[150,-15,150,-15,0,0],sad:[3,0,3,0,8,3],hips:[40,80,40,80,0,0],hold:[15,95,15,95,0,0],carry:[20,110,20,110,0,-2],stop:[6,10,80,-80,-4,-3],count:[20,120,30,-70,-3,0],sleep:[0,0,0,0,18,4],crossed:[12,100,12,100,0,0],scratch:[6,10,150,-80,-6,0],look:[6,10,150,-70,-5,0],wave:[6,10,125,-25,4,0],reach:[6,10,115,0,4,6],calm:[15,60,15,60,0,0],hopeful:[20,130,20,130,-7,-2],pay:[6,10,70,-20,3,3]};
+const AP=(t,o)=>{const r=Object.assign({},o);if(o.pose){const k=typeof o.pose=='string'?[[0,o.pose]]:o.pose;let p=POSE[k[0][1]]||POSE.idle,w=k[0][1];for(let i=1;i<k.length;i++){if(t<k[i][0])break;const q=POSE[k[i][1]]||POSE.idle,u=EZ.io(cl((t-k[i][0])/.45));p=p.map((v,j)=>L(v,q[j],u));w=k[i][1]}['la','lb','ra','rb','hd','lean'].forEach((n,j)=>{if(o[n]==null)r[n]=p[j]});if(w=='wave'&&o.rb==null)r.rb+=Math.sin(t*11)*22}if(Array.isArray(o.ex)){let e=o.ex[0][1];o.ex.forEach(x=>{if(t>=x[0])e=x[1]});r.ex=e}if(!EXP[r.ex])r.ex='n';return r};
+const GO=(t,k)=>{const x=K(t,k,'l'),d=K(t+.06,k,'l')-x;return{x,walk:Math.abs(d)>.4?1.7:0,f:d<-.4?1:0}};
+const CH=(id,o={})=>{const her=o.her,him=o.him,c=o.c||SKIN,hc=o.hc,sh=o.shirt,ti=o.tie,bo=o.bow;
+ const rig=`<g id="${id}R"><g id="${id}L1" ><rect x="-10" y="-6" width="20" height="98" rx="10"/><ellipse cx="-4" cy="94" rx="15" ry="8"/></g><g id="${id}L2"><rect x="-10" y="-6" width="20" height="98" rx="10"/><ellipse cx="4" cy="94" rx="15" ry="8"/></g><g id="${id}B"><rect x="-34" y="-82" width="68" height="98" rx="30"/></g><g id="${id}H"><circle cy="-36" r="36"/>${her?`<circle cx="0" cy="-80" r="17"${hc?` fill="${hc}"`:''}/>`:''}${hc?`<path d="M-35 -44A36 36 0 0 1 35 -44Q18 -60 0 -55Q-20 -62 -35 -44Z" fill="${hc}" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"/>`:''}</g><g id="${id}A1"><rect x="-9" y="-6" width="18" height="52" rx="9"/><g id="${id}a1"><rect x="-8" y="-4" width="16" height="48" rx="8"/><circle cy="46" r="10.5" fill="${c}"/></g></g><g id="${id}A2"><rect x="-9" y="-6" width="18" height="52" rx="9"/><g id="${id}a2"><rect x="-8" y="-4" width="16" height="48" rx="8"/><circle cy="46" r="10.5" fill="${c}"/></g></g></g>`;
+ return `<defs>${rig}</defs><g id="${id}"><ellipse id="${id}S" cx="0" cy="6" rx="62" ry="9" fill="#2a2a2a" opacity=".13"/><g id="${id}K"><use href="#${id}R" fill="${OUT}" stroke="${OUT}" stroke-width="9" stroke-linejoin="round"/><use href="#${id}R" fill="${c}"/>${sh?`<use href="#${id}B" fill="${sh}"/><use href="#${id}A1" fill="${sh}"/><use href="#${id}A2" fill="${sh}"/>`:''}${him&&ti!==0&&ti!==null?`<g id="${id}T"><path d="M-7 -176L7 -176L10 -136L0 -122L-10 -136Z" fill="${typeof ti=='string'?ti:'#3d6fd6'}" stroke="#2a2a2a" stroke-width="3" stroke-linejoin="round"/></g>`:''}<g id="${id}F"><g id="${id}E1"><ellipse cx="0" cy="0" rx="3.8" ry="3.8" fill="${INK}"/></g><g id="${id}E2"><ellipse cx="0" cy="0" rx="3.8" ry="3.8" fill="${INK}"/></g><rect id="${id}W1" x="-8" y="-1.6" width="16" height="3.2" rx="1.6" fill="${INK}"/><rect id="${id}W2" x="-8" y="-1.6" width="16" height="3.2" rx="1.6" fill="${INK}"/><path id="${id}M" d="" stroke="${INK}" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><ellipse id="${id}O" cx="0" cy="-194" rx="6" ry="8" fill="${INK}"/>${him?`<g fill="none" stroke="${INK}" stroke-width="2.6"><circle cx="-13" cy="-216" r="9"/><circle cx="13" cy="-216" r="9"/><path d="M-4 -217H4"/></g>`:''}${her&&bo!==0&&bo!==null?`<g transform="translate(22 -262) rotate(20)" fill="${typeof bo=='string'?bo:'#e0605a'}" stroke="#2a2a2a" stroke-width="3"><path d="M0 0L-18 -10V10Z"/><path d="M0 0L18 -10V10Z"/><circle r="5"/></g>`:''}</g></g></g>`};
+const act=(id,t,o)=>{o=AP(t,o);const ph=(id.length*1.7+id.charCodeAt(id.length-1))%5,s=o.s||1.45,wk=o.walk?t*o.walk:0,sw=o.walk?Math.sin(wk*6.3):0,ex=EXP[o.ex||'n'],br=Math.sin(t*2.2+ph);
+ T(id,o.x,o.y,s,0,o.o==null?1:o.o);if(o.f)$(id).setAttribute('transform',$(id).getAttribute('transform')+' scale(-1 1)');
+ T(id+'K',0,-(o.walk?Math.abs(Math.cos(wk*6.3))*6:0)-(o.jump||0),1,o.lean||0);
+ T(id+'L1',-13,-96,1,o.walk?sw*24:(o.ll||0));T(id+'L2',13,-96,1,o.walk?-sw*24:(o.rl||0));
+ T(id+'B',0,-96,1,0,1,1+br*.012);
+ const hd=(o.hd||0)+Math.sin(t*1.3+ph)*1.5,ny=-178+br*.8;T(id+'H',0,ny,1,hd);T(id+'F',0,ny,1,hd);$(id+'F').setAttribute('transform',`translate(0 ${f1(ny)}) rotate(${f1(hd)}) translate(0 178)`);
+ if($(id+'T'))T(id+'T',0,0,1,0,1);
+ const la=(o.la||0)+(o.walk?-sw*20:0)+br*1.5,ra=(o.ra||0)+(o.walk?sw*20:0)+br*1.5;
+ T(id+'A1',-31,-162,1,la);T(id+'a1',0,46,1,-(o.lb||0));T(id+'A2',31,-162,1,-ra);T(id+'a2',0,46,1,o.rb||0);
+ const bl=((t+ph)%3.4)<.13?.12:1,eb=ex[2];T(id+'E1',-12,-216,1,0,1,eb*bl);$(id+'E1').setAttribute('transform',`translate(-12 -216) scale(${eb} ${(eb*bl).toFixed(2)})`);$(id+'E2').setAttribute('transform',`translate(12 -216) scale(${eb} ${(eb*bl).toFixed(2)})`);
+ const w=ex[3];$(id+'W1').setAttribute('transform',`translate(-13 ${-231+w[0]}) rotate(${w[1]})`);$(id+'W2').setAttribute('transform',`translate(13 ${-231+w[2]}) rotate(${w[3]})`);O(id+'W1',w[4]);O(id+'W2',w[4]);
+ $(id+'M').setAttribute('d',ex[0]);O(id+'O',ex[1])};
+const PCAM=(t,id,k=[[0,960,540,1]])=>{const n=+id.slice(1),d=SC[n]?SC[n].d:10,u=cl(t/d),c=CAM(t,k),m=n%5;if(m==0)c.s*=1+.045*u;else if(m==1)c.s*=1.045-.045*u;else if(m==2)c.x+=56*u-28;else if(m==3)c.x+=28-56*u;else{c.y+=22-44*u;c.s*=1+.02*u}return c};
+const FX=(i,t,k,px=0,py=0)=>{let x=0,y=0,s=1,q=1,r=0,o=1;k.forEach(([a,n,v,w,h])=>{if(t<a)return;const u=cl((t-a)/(n=='move'?1:n=='spin'||n=='fall'||n=='fly'?.9:.7)),m=Math.sin(u*Math.PI),z=1-u,e=EZ.io(u);
+ if(n=='pulse')s*=1+.14*m;else if(n=='pop')s*=u<.25?1+u*1.2:1+.3*(1-EZ.e((u-.25)/.75));else if(n=='shake')x+=Math.sin(u*50)*14*z;else if(n=='wiggle')r+=Math.sin(u*38)*9*z;else if(n=='bounce')y-=Math.abs(Math.sin(u*6.283))*44*z;else if(n=='jump')y-=m*80;else if(n=='swing')r+=Math.sin(u*25)*14*z;else if(n=='spin')r+=360*e;else if(n=='flip')q*=Math.cos(u*6.283);
+ else if(n=='grow')s*=1+(v||.2)*EZ.b(u);else if(n=='shrink')s*=1-(v||.2)*EZ.o(u);else if(n=='tilt')r+=(v||-10)*EZ.b(u);else if(n=='sink')y+=(v||40)*e;else if(n=='rise')y-=(v||40)*e;else if(n=='fade')o*=1-(v||1)*EZ.o(u);
+ else if(n=='move'){x+=(v||0)*e;y+=(w||0)*e-(h==null?120:h)*m}else if(n=='fall'){y+=760*EZ.i(u);r+=24*u;o*=1-EZ.i(u)}else if(n=='fly'){x+=(v||1100)*EZ.i(u);y-=320*EZ.i(u);o*=1-EZ.i(u)}});
+ const g=$(i);g.setAttribute('transform',`translate(${f1(px+x)} ${f1(py+y)}) rotate(${f1(r)}) scale(${(s*q).toFixed(4)} ${s.toFixed(4)}) translate(${f1(-px)} ${f1(-py)})`);g.setAttribute('opacity',cl(o).toFixed(3))};
+const FLOW=(p,n,t,a,x1,y1,x2,y2,arc=-160,d=.9,g=.18)=>{for(let j=0;j<n;j++){const u=cl((t-a-j*g)/d),e=EZ.io(u),m=Math.sin(u*Math.PI);T(p+j,L(x1,x2,e),L(y1,y2,e)+arc*m,1,(j%2?-1:1)*12*m,u<=0||u>=1?0:cl(Math.min(u,1-u)*6))}};
+const AR=(x1,y1,x2,y2,s=1)=>{const a=Math.atan2(y2-y1,x2-x1),h=Math.min(34,Math.hypot(x2-x1,y2-y1)*.3),p=b=>f1(x2-h*Math.cos(a+b))+' '+f1(y2-h*Math.sin(a+b));return RL(x1,y1,x2,y2,s)+`M${p(.5)}L${f1(x2)} ${f1(y2)}L${p(-.5)}`};
+const MK=(i,k,x,y,w,h,col='#d6453d',sd=1)=>{const cx=x+w/2,cy=y+h/2;let d;if(k=='box')d=RR(x-16,y-14,w+32,h+28,sd);else if(k=='underline')d=RL(x-8,y+h+14,x+w+8,y+h+8,sd);else if(k=='strike')d=RL(x-14,cy+4,x+w+14,cy-6,sd);else if(k=='cross')d=RL(x,y,x+w,y+h,sd)+RL(x+w,y,x,y+h,sd+1);else if(k=='check')d=`M${f1(x+w*.12)} ${f1(y+h*.55)}L${f1(x+w*.4)} ${f1(y+h*.88)}L${f1(x+w*.92)} ${f1(y+h*.08)}`;else if(k=='arrow')d=AR(x-170,y+h+100,x-16,y+h*.6,sd);else if(k=='burst'){d='';for(let j=0;j<10;j++){const a=j*.628,co=Math.cos(a),si=Math.sin(a);d+=RL(cx+co*(w/2+22),cy+si*(h/2+18),cx+co*(w/2+56),cy+si*(h/2+44),sd+j)}}else d=RC(cx,cy,w/2+26,h/2+20,sd);return SK(i,d,'none',k=='underline'?9:7,col)};
+const V={},SC=[];let TOT=0,cur=-1,RQ=0,T0=0;
+const scene=(d,build,draw,tr)=>SC.push({d,build,draw,tr});
+const TRK=['shift','flip','fade','lift','pull','zoom'],TRD=.8,TRA=.55,EDG='<path d="M-34 0h34v1080h-34zM1920 0h34v1080h-34zM0 -34h1920v34H0zM0 1080h1920v34H0z" fill="#2a2a2a" opacity=".07"/><path d="M-12 0h12v1080h-12zM1920 0h12v1080h-12zM0 -12h1920v12H0zM0 1080h1920v12H0z" fill="#2a2a2a" opacity=".1"/>';
+function boot(){let h='';SC.forEach((s,i)=>{s.id='s'+i;s.t0=TOT;TOT+=s.d;s.tr=s.tr||TRK[(i+5)%6];s.on=0;h+=`<g id="s${i}" style="display:none">${EDG}<g clip-path="url(#pgc)">${s.build('s'+i)}</g></g>`});$('S').innerHTML=`<defs><clipPath id="pgc"><rect width="1920" height="1080"/></clipPath></defs><g id="Q">${h}</g>`+VIG}
+function show(a,b){SC.forEach((s,k)=>{const v=k==a||k==b;if(s.on!==v){$(s.id).style.display=v?'':'none';s.on=v}})}
+function render(t){t=cl(t,0,TOT-1e-4);let i=0;while(i<SC.length-1&&t>=SC[i].t0+SC[i].d)i++;const n=i+1<SC.length&&t>=SC[i+1].t0-TRA?i+1:i>0&&t<SC[i].t0+TRD-TRA?i:-1;
+ if(n<0){show(i,-1);T(SC[i].id,0,0);cur=i;SC[i].draw(t-SC[i].t0,SC[i].id);return}
+ const A=SC[n-1],B=SC[n],k=B.tr,u=EZ.io(cl((t-B.t0+TRA)/TRD)),q=$('Q'),tp=$((k=='shift'||k=='lift'?B:A).id);show(n-1,n);cur=n;if(q.lastChild!==tp)q.appendChild(tp);
+ A.draw(Math.min(t-A.t0,A.d-1e-4),A.id);B.draw(Math.max(t-B.t0,0),B.id);
+ if(k=='shift'){T(A.id,-380*u,0,1,0,1-.25*u);T(B.id,1960*(1-u),0)}else if(k=='lift'){T(A.id,0,-240*u,1,0,1-.25*u);T(B.id,0,1110*(1-u))}else if(k=='pull'){T(A.id,-2050*u,-60*u,1,-5*u);T(B.id,0,0,1,0,.7+.3*u)}else if(k=='flip'){T(A.id,0,0,1,0,1-.3*u,Math.max(1-u,.001));T(B.id,0,0,1,0,.75+.25*u)}else if(k=='zoom'){const s=1+.3*u,r=.94+.06*u;T(A.id,960-960*s,540-540*s,s,0,1-u);T(B.id,960-960*r,540-540*r,r)}else{T(A.id,0,0,1,0,1-u);T(B.id,0,0)}}
+function go(){cancelAnimationFrame(RQ);T0=performance.now();render(0);$('w').style.opacity=1;const f=n=>{const t=(n-T0)/1000;render(t);if(t<TOT+.05)RQ=requestAnimationFrame(f)};RQ=requestAnimationFrame(f)}
+function fit(){$('w').style.transform=`translate(-50%,-50%) scale(${Math.min(innerWidth/1920,innerHeight/1080)})`}
+addEventListener('resize',fit);fit();
+addEventListener('keydown',e=>{if(e.code=='Space'||e.key=='r'||e.key=='R'){e.preventDefault();go()}});
+document.addEventListener('DOMContentLoaded',()=>{boot();Promise.race([document.fonts?Promise.all([document.fonts.load('700 80px Kalam'),document.fonts.load('80px "Permanent Marker"')]):0,new Promise(r=>setTimeout(r,2500))]).then(go)});
+scene(14.8,id=>{const b=BG(id+'b','P',{floor:900,w:1920,h:1080,seed:3});V[id]=b;
+const dd=`<g fill="none" stroke="#9a9384" stroke-width="3" stroke-linecap="round" opacity=".4"><path d="${RR(1580,100,140,120,41)}${RL(1580,140,1720,140,42)}"/><path d="${RC(1615,182,9,9,43)}${RC(1660,182,9,9,44)}"/><path d="${RL(190,140,300,112,45)}${RL(200,178,290,164,46)}${RL(1760,560,1820,620,47)}"/></g>`;
+return `<g id="${id}F">${b.far}${dd}</g><g id="${id}M">${b.mid}</g><g id="${id}W">
+<rect id="${id}hb" x="0" y="0" width="370" height="28" fill="#f3c25c" opacity=".75"/>
+<g transform="translate(900 215)">${WT(id+'h1','Before',100,INKC,'end')}</g><g transform="translate(935 215)">${WT(id+'h2','FRIDAY',100,'#d6453d','start','mk')}</g>
+${SHD(1240,935,900,.3)}${SK(id+'sh',RR(760,300,960,620,1),'#fffdf6',6)}
+${SK(id+'l1',RL(900,545,1660,545,5),'none',3,'#9a9384')}${SK(id+'l2',RL(900,700,1660,700,6),'none',3,'#9a9384')}${SK(id+'l3',RL(900,850,1660,850,7),'none',3,'#9a9384')}
+<g transform="translate(830 440)">${WT(id+'n1','1',76,'#d6453d','middle','mk')}</g><g transform="translate(830 660)">${WT(id+'n2','2',76,'#d6453d','middle','mk')}</g><g transform="translate(830 830)">${WT(id+'n3','3',76,'#d6453d','middle','mk')}</g>
+<g transform="translate(900 440)">${WT(id+'r1',"This year's INCOME",54,INKC,'start')}</g>
+<g transform="translate(900 505)">${WT(id+'s1','so far + still coming by',38,'#555555','start')}</g>
+<rect id="${id}dhl" x="0" y="0" width="170" height="24" fill="#f3c25c" opacity=".75"/>
+<g transform="translate(1440 505)">${WT(id+'s2','Dec 31',44,'#d6453d','start','mk')}</g>
+<g transform="translate(900 660)">${WT(id+'r2','Your IRA BALANCE',54,INKC,'start')}</g>
+${CH(id+'c',{shirt:'#9cc59a',hc:'#8a8a8a'})}
+<g id="${id}fm">${SK(id+'fd',RR(-100,-85,200,170,8),'#fffdf6',5)}<text x="0" y="-38" text-anchor="middle" font-size="32" fill="${INKC}">LAST YEAR</text><text x="0" y="14" text-anchor="middle" font-size="42" fill="#3d6fd6" class="mk">RETURN</text><path d="${RL(-70,42,70,42,9)}${RL(-70,64,40,64,10)}" stroke="#9a9384" stroke-width="4" fill="none" stroke-linecap="round"/></g>
+</g>`},(t,id)=>{const c=PCAM(t,id);LAY(id+'F',c,.3);LAY(id+'M',c,.6);LAY(id+'W',c,1);V[id].live(t);
+WR(id+'h1',U(t,0,.4,'l'));WR(id+'h2',U(t,.3,.75,'l'));T(id+'hb',925,222,Math.max(U(t,.75,1.05),.001),0,1,1);
+DW(id+'sh',t,.7,1);
+for(let i=1;i<=3;i++){WR(id+'n'+i,U(t,1.7+i*.3,2+i*.3,'l'));DW(id+'l'+i,t,1.8+i*.3,.5)}
+WR(id+'r1',U(t,3.34,4.3,'l'));WR(id+'s1',U(t,5.36,6.9,'l'));WR(id+'s2',U(t,8.66,9.05,'l'));T(id+'dhl',1432,500,Math.max(U(t,9.05,9.45),.001),0,1,1);
+act(id+'c',t,{x:400,y:900,s:1.45,pose:[[0,'pointup'],[.9,'present'],[3.3,'point'],[9.6,'hold']],ex:[[0,'determined'],[3.3,'smile'],[9.6,'thinking'],[12.4,'proud']]});
+IN(id+'fm',t,10.1,400,735,'spring',.7);DW(id+'fd',t,10.1,.8);
+WR(id+'r2',U(t,12.48,13.25,'l'))});
+scene(16.1,id=>{const b=BG(id+'b','P',{floor:900,w:1920,h:1080,seed:11});V[id]=b;
+const dd=`<g fill="none" stroke="#9a9384" stroke-width="3" stroke-linecap="round" opacity=".38"><path d="${RL(170,120,170,200,51)}${RL(130,160,210,160,52)}"/><path d="${RC(1790,170,34,34,53)}${RL(1790,140,1790,172,54)}${RL(1790,172,1812,186,55)}"/><path d="${RR(1770,400,70,90,56)}${RL(1782,425,1828,425,57)}${RL(1782,450,1820,450,58)}"/></g>`;
+return `<g id="${id}F">${b.far}${dd}</g><g id="${id}M">${b.mid}</g><g id="${id}W">
+<rect id="${id}hb" x="0" y="0" width="270" height="30" fill="#f3c25c" opacity=".75"/>
+<g transform="translate(1000 210)">${WT(id+'h1','Third: your',90,INKC,'end')}</g><g transform="translate(1030 215)">${WT(id+'h2','LINE',110,'#d6453d','start','mk')}</g>
+${PILL(id+'pl','for a COUPLE',38,INKC,'#c9dcef')}
+${CH(id+'m',{him:1,shirt:'#c9dcef',hc:'#8a8a8a'})}${CH(id+'w',{her:1,shirt:'#f2c4bd',hc:'#8a8a8a'})}
+${SHD(1240,880,900,.25)}${SK(id+'tb',RR(760,295,960,545,2),'#fffdf6',6)}
+${SK(id+'gr',RL(760,400,1720,400,3)+RL(760,510,1720,510,4)+RL(760,675,1720,675,5)+RL(1060,400,1060,840,6)+RL(1410,400,1410,840,7),'none',4)}
+<g transform="translate(1240 368)">${WT(id+'tt','MEDICARE 2027 TABLE',48,INKC,'middle')}</g>
+<g transform="translate(1235 472)">${WT(id+'hc','COUPLE',40,'#3d6fd6','middle')}</g><g transform="translate(1565 472)">${WT(id+'ha','ALONE',40,'#3d6fd6','middle')}</g>
+<g transform="translate(790 615)">${WT(id+'r1','line 1',44,INKC,'start')}</g><g transform="translate(790 780)">${WT(id+'r2','line 2',44,INKC,'start')}</g>
+<text id="${id}v1" x="1235" y="615" text-anchor="middle" font-size="54" fill="#d6453d" class="mk"></text><text id="${id}v2" x="1235" y="780" text-anchor="middle" font-size="54" fill="#d6453d" class="mk"></text>
+<text id="${id}v3" x="1565" y="615" text-anchor="middle" font-size="52" fill="#d6453d" class="mk"></text><text id="${id}v4" x="1565" y="780" text-anchor="middle" font-size="52" fill="#d6453d" class="mk"></text>
+${PILL(id+'bp','or: the TOP of your tax bracket',42,INKC,'#f3c25c')}
+</g>`},(t,id)=>{const c=PCAM(t,id,[[0,960,540,1],[5.3,960,540,1],[6.3,1120,590,1.2],[11.6,1120,590,1.2],[12.6,960,540,1]]);LAY(id+'F',c,.3);LAY(id+'M',c,.6);LAY(id+'W',c,1);V[id].live(t);
+WR(id+'h1',U(t,0,.5,'l'));WR(id+'h2',U(t,.4,.75,'l'));T(id+'hb',1022,225,Math.max(U(t,.75,1.05),.001),0,1,1);
+IN(id+'pl',t,1.0,400,470,'rise',.6);
+act(id+'m',t,{...GO(t,[[1.0,-140],[2.4,260]]),y:900,s:1.4,pose:[[0,'idle'],[2.6,'point'],[9.2,'crossed']],ex:[[0,'smile'],[6.0,'surprised'],[9.3,'thinking']]});
+act(id+'w',t,{...GO(t,[[1.15,-170],[2.6,510]]),y:900,s:1.4,pose:[[0,'idle'],[6.3,'hold'],[13.7,'shrug']],ex:[[0,'smile'],[9.4,'worried'],[13.8,'relieved']]});
+DW(id+'tb',t,2.2,1);DW(id+'gr',t,2.5,.9);WR(id+'tt',U(t,2.6,3.4,'l'));WR(id+'hc',U(t,3.2,3.6,'l'));WR(id+'r1',U(t,3.3,3.7,'l'));WR(id+'r2',U(t,3.5,3.9,'l'));
+X(id+'v1',t<6?'':money(224000*U(t,6,7.4,'x')));X(id+'v2',t<7.6?'':money(282000*U(t,7.6,9,'x')));
+WR(id+'ha',U(t,9.36,9.8,'l'));X(id+'v3',t<9.9?'':money(112000*U(t,9.9,11.2,'x')));X(id+'v4',t<11.9?'':money(141000*U(t,11.9,13.1,'x')));
+IN(id+'bp',t,13.7,1240,945,'left',.8)});
+scene(13.0,id=>{const b=BG(id+'b','P',{w:1920,h:1080,seed:19});V[id]=b;
+const dd=`<g fill="none" stroke="#9a9384" stroke-width="3" stroke-linecap="round" opacity=".35"><path d="${RC(250,560,40,14,61)}${RC(250,540,40,14,62)}${RC(250,520,40,14,63)}"/><path d="${RC(1110,880,40,14,64)}${RC(1110,860,40,14,65)}"/><path d="${RL(1150,300,1230,260,66)}${RL(1790,900,1830,960,67)}"/></g>`;
+let ch='';for(let i=0;i<3;i++)ch+=`<g id="${id}fa${i}"><path d="${RR(-18,-12,36,24,i+20)}" fill="#e8a39b" stroke="#2a2a2a" stroke-width="3"/></g><g id="${id}fb${i}"><path d="${RR(-18,-12,36,24,i+30)}" fill="#c9b8e6" stroke="#2a2a2a" stroke-width="3"/></g>`;
+return `<g id="${id}F">${b.far}${dd}</g><g id="${id}M">${b.mid}</g><g id="${id}W">
+<g transform="translate(290 205)">${WT(id+'e1','LINE',84,'#d6453d','start','mk')}</g><g transform="translate(525 205)">${WT(id+'e2','- income',84,INKC,'start')}</g><g transform="translate(955 205)">${WT(id+'e3','- $2,000',84,INKC,'start')}</g><g transform="translate(1385 205)">${WT(id+'e4','= GAP',84,'#d6453d','start','mk')}</g>
+${SHD(750,915,360,.3)}
+<rect id="${id}in" x="-118" y="-255" width="236" height="255" fill="#9cbbe6"/>
+<g id="${id}cu"><rect x="-118" y="0" width="236" height="50" fill="#d8d2c4"/><rect x="-118" y="0" width="236" height="50" fill="url(#${id}bh)"/></g>
+<rect id="${id}rm" x="-118" y="-220" width="236" height="220" fill="#9cc59a"/>
+<rect id="${id}ss" x="-118" y="0" width="236" height="45" fill="#e8a39b"/><rect id="${id}sr" x="-118" y="0" width="236" height="35" fill="#c9b8e6"/>
+<g transform="translate(750 600)">${WT(id+'rt','ROOM',44,INKC,'middle','mk')}</g>
+${SK(id+'jr',RR(620,330,260,580,3),'none',7)}${SK(id+'ln',RL(585,380,915,380,4),'none',6,'#d6453d')}
+<g transform="translate(570 368)">${WT(id+'la','YOUR LINE',40,'#d6453d','end','mk')}</g><g transform="translate(590 450)">${WT(id+'lb','$2,000 cushion',34,'#555555','end')}</g><g transform="translate(590 790)">${WT(id+'lc',"this year's income",38,INKC,'end')}</g>
+${SK(id+'br','M900 432Q930 432 926 470L926 520Q926 540 946 540Q926 540 926 560L926 612Q930 648 900 648','none',5,'#d6453d')}
+<g transform="translate(962 566)">${WT(id+'gp','GAP',72,'#d6453d','start','mk')}</g>
+${SK(id+'c1',RR(1290,330,440,200,5),'#e8a39b',6)}<g transform="translate(1510 412)">${WT(id+'c1a','Social Security',42,INKC,'middle')}</g><g transform="translate(1510 480)">${WT(id+'c1b','more of it TAXED',36,INKC,'middle')}</g>
+${SK(id+'c2',RR(1290,610,440,210,6),'#c9b8e6',6)}<g transform="translate(1510 700)">${WT(id+'c2a','Shares you sell',42,INKC,'middle')}</g><g transform="translate(1510 768)">${WT(id+'c2b','+ their GAINS',36,INKC,'middle')}</g>
+${ch}
+</g>`},(t,id)=>{const c=PCAM(t,id);LAY(id+'F',c,.3);LAY(id+'M',c,.6);LAY(id+'W',c,1);V[id].live(t);
+WR(id+'e1',U(t,0,.35,'l'));DW(id+'jr',t,0,1);DW(id+'ln',t,.4,.6);WR(id+'la',U(t,.5,1,'l'));
+WR(id+'e2',U(t,1.2,1.7,'l'));T(id+'in',750,905,1,0,1,Math.max(U(t,1.2,2.2,'io'),.001));WR(id+'lc',U(t,1.4,2.3,'l'));
+WR(id+'e3',U(t,2.4,2.9,'l'));T(id+'cu',750,380,1,0,1,Math.max(U(t,2.4,2.9),.001));WR(id+'lb',U(t,2.6,3.4,'l'));
+WR(id+'e4',U(t,4.22,4.6,'l'));DW(id+'br',t,4.22,.7);WR(id+'gp',U(t,4.5,4.9,'l'));
+const ssk=U(t,8.6,9.3,'io'),shk=U(t,10.5,11.2,'io'),rk=U(t,5.4,6.4,'io')*(220-45*ssk-35*shk)/220;
+T(id+'rm',750,650,1,0,1,Math.max(rk,.001));WR(id+'rt',U(t,6,6.4,'l'));
+T(id+'ss',750,430,1,0,1,Math.max(ssk,.001));T(id+'sr',750,475,1,0,1,Math.max(shk,.001));
+DW(id+'c1',t,7,1);WR(id+'c1a',U(t,7.3,8.1,'l'));WR(id+'c1b',U(t,7.7,8.5,'l'));
+FLOW(id+'fa',3,t,8.2,1300,430,750,452,-180,.7,.15);
+DW(id+'c2',t,9.76,.9);WR(id+'c2a',U(t,9.9,10.6,'l'));WR(id+'c2b',U(t,10.1,10.8,'l'));
+FLOW(id+'fb',3,t,10.2,1300,715,750,492,-220,.7,.15)});
+scene(11.25,id=>{const b=BG(id+'b','P',{floor:900,w:1920,h:1080,seed:23});V[id]=b;
+const dd=`<g fill="none" stroke="#9a9384" stroke-width="3" stroke-linecap="round" opacity=".38"><path d="${RC(1800,190,30,30,71)}${RL(1800,170,1800,210,72)}"/><path d="${RC(200,180,26,26,73)}${RC(250,210,20,20,74)}"/><path d="${RL(1300,130,1420,110,75)}${RL(1310,160,1400,148,76)}"/></g>`;
+return `<g id="${id}F">${b.far}${dd}</g><g id="${id}M">${b.mid}</g><g id="${id}W">
+${PILL(id+'pl','the couple here',38,INKC,'#c9dcef')}
+${CH(id+'m',{him:1,shirt:'#c9dcef',hc:'#8a8a8a'})}${CH(id+'w',{her:1,shirt:'#f2c4bd',hc:'#8a8a8a'})}
+<g id="${id}gx">${SK(id+'g',RR(760,330,420,230,2),'#fffdf6',6)}<g transform="translate(970 400)">${WT(id+'ga','their GAP',44,INKC,'middle')}</g><text id="${id}gv" x="970" y="505" text-anchor="middle" font-size="70" fill="#d6453d" class="mk"></text></g>
+${SK(id+'ar',AR(1195,450,1305,450,3),'none',6)}<g transform="translate(1250 410)">${WT(id+'ah','held',34,'#555555','middle')}</g>
+${SK(id+'r',RR(1320,330,420,230,4),'#fffdf6',6)}<g transform="translate(1530 400)">${WT(id+'ra','ROOM (about)',44,INKC,'middle')}</g><text id="${id}rv" x="1530" y="505" text-anchor="middle" font-size="66" fill="#3f8f5a" class="mk"></text>
+<g transform="translate(770 705)">${WT(id+'p1','price your room at',46,INKC,'start')}</g>
+<rect id="${id}phl" x="0" y="0" width="540" height="26" fill="#f3c25c" opacity=".75"/>
+<g transform="translate(770 785)">${WT(id+'p2','YOUR cost per $1',58,'#3d6fd6','start','mk')}</g>
+${SK(id+'cn',RC(1570,760,130,130,7),'#f3c25c',6)}${SK(id+'cn2',RC(1570,760,104,104,8),'none',3)}
+<g transform="translate(1570 712)">${WT(id+'cb','about',34,INKC,'middle')}</g>
+<g id="${id}cs"><text x="0" y="35" text-anchor="middle" font-size="100" fill="#d6453d">26¢</text></g>
+</g>`},(t,id)=>{const c=PCAM(t,id);LAY(id+'F',c,.3);LAY(id+'M',c,.6);LAY(id+'W',c,1);V[id].live(t);
+IN(id+'pl',t,0,400,450,'rise',.6);
+act(id+'m',t,{...GO(t,[[0,-140],[1.2,260]]),y:900,s:1.4,pose:[[0,'idle'],[1.3,'point'],[6.3,'think']],ex:[[0,'smile'],[1.4,'surprised'],[6.3,'thinking']]});
+act(id+'w',t,{...GO(t,[[.1,-170],[1.35,510]]),y:900,s:1.4,pose:[[0,'idle'],[4.4,'present'],[9.2,'cheer']],ex:[[0,'smile'],[4.5,'happy'],[9.2,'proud']]});
+DW(id+'g',t,1.1,.9);WR(id+'ga',U(t,1.2,1.7,'l'));X(id+'gv',t<1.4?'':money(161400*U(t,1.4,2.8,'x')));
+FX(id+'gx',t,[[4.2,'shrink',.08]],970,445);
+DW(id+'ar',t,4.2,.5);WR(id+'ah',U(t,4.3,4.6,'l'));DW(id+'r',t,4.4,.8);WR(id+'ra',U(t,4.5,5.1,'l'));X(id+'rv',t<4.7?'':money(138000*U(t,4.7,6,'x')));
+WR(id+'p1',U(t,6.28,7.1,'l'));WR(id+'p2',U(t,7,7.8,'l'));T(id+'phl',762,795,Math.max(U(t,7.8,8.2),.001),0,1,1);
+DW(id+'cn',t,8.9,.6);DW(id+'cn2',t,9.05,.45);WR(id+'cb',U(t,9.1,9.4,'l'));IN(id+'cs',t,9.05,1570,778,'stamp',.45)});
+scene(17.45,id=>{const b=BG(id+'b','P',{w:1920,h:1080,seed:29});V[id]=b;
+const dd=`<g fill="none" stroke="#9a9384" stroke-width="3" stroke-linecap="round" opacity=".35"><path d="${RL(200,180,330,180,81)}${RL(200,215,290,215,82)}"/><path d="${RC(880,960,30,10,83)}${RC(880,945,30,10,84)}"/><path d="${RL(1820,560,1830,700,85)}"/></g>`;
+const rows=[[310,'QCD'],[520,'SPEND under the line','replaces converting'],[730,'GIFT of shares','helps only vs a BRACKET line']];let r='';
+rows.forEach((w,i)=>{const y=w[0];r+=`<g transform="translate(1060 ${y+165})"><g id="${id}lv${i}">${SK(id+'ls'+i,RL(0,0,0,-90,i+30),'none',7)}${SK(id+'lk'+i,RC(0,-95,14,14,i+33),'#d6453d',4)}</g>${SK(id+'lb'+i,'M-30 0A30 30 0 0 1 30 0Z','#f3c25c',5)}</g>`;
+ if(i==0)r+=`<g transform="translate(1130 370)">${WT(id+'a0','QCD',56,'#3d6fd6','start','mk')}</g><text id="${id}q" x="1130" y="440" font-size="52" fill="#d6453d" class="mk"></text><g transform="translate(1335 440)">${WT(id+'b0','of tax kept',40,INKC,'start')}</g><g transform="translate(1130 490)">${WT(id+'c0',"per $10,000 you'd give anyway",34,'#555555','start')}</g>`;
+ else r+=`<g transform="translate(1130 ${y+70})">${WT(id+'a'+i,w[1],50,INKC,'start')}</g><g transform="translate(1130 ${y+130})">${WT(id+'b'+i,w[2],36,'#555555','start')}</g>`});
+const pan=(s,blk)=>`${SK(id+'s'+s,'M0 0L-80 150M0 0L80 150','none',3)}${SK(id+'b'+s,'M-95 150Q0 215 95 150Z','#9cbbe6',5)}<g id="${id}k${s}">${blk}</g>`;
+return `<g id="${id}F">${b.far}${dd}</g><g id="${id}M">${b.mid}</g><g id="${id}W">
+${SHD(540,912,320,.3)}${SK(id+'ba',RR(420,870,240,40,3),'#c9b8e6',6)}${SK(id+'po',RL(540,875,540,480,2),'none',9)}
+<g id="${id}pL">${pan('L',`${SK(id+'kLb',RR(-70,80,140,70,6),'#9cc59a',5)}<text x="0" y="130" text-anchor="middle" font-size="40" fill="${INKC}" class="mk">ROOM</text>`)}</g>
+<g id="${id}pR">${pan('R',`${SK(id+'kRb',RR(-85,40,170,110,7),'#f3c25c',5)}<text x="0" y="85" text-anchor="middle" font-size="34" fill="${INKC}">balance</text><text x="0" y="135" text-anchor="middle" font-size="42" fill="${INKC}" class="mk">× 4%</text>`)}</g>
+<g id="${id}bm">${SK(id+'be',RL(-280,0,280,0,5),'none',10)}</g>${SK(id+'pv',RC(540,470,16,16,4),'#d6453d',5)}
+<g transform="translate(815 800)">${WT(id+'gl','= GROWTH',44,'#3f8f5a','middle','mk')}</g>
+<rect id="${id}hb" x="0" y="0" width="360" height="30" fill="#f3c25c" opacity=".75"/>
+<g transform="translate(1330 205)">${WT(id+'h1','Use the',90,INKC,'end')}</g><g transform="translate(1360 210)">${WT(id+'h2','LEVERS',100,'#d6453d','start','mk')}</g>
+${SK(id+'sp1',RL(1000,510,1760,510,40),'none',3,'#9a9384')}${SK(id+'sp2',RL(1000,720,1760,720,41),'none',3,'#9a9384')}
+${r}
+</g>`},(t,id)=>{const c=PCAM(t,id);LAY(id+'F',c,.3);LAY(id+'M',c,.6);LAY(id+'W',c,1);V[id].live(t);
+DW(id+'ba',t,0,.5);DW(id+'po',t,.1,.5);DW(id+'pv',t,.3,.4);DW(id+'be',t,.4,.6);DW(id+'sL',t,.6,.4);DW(id+'bL',t,.7,.5);DW(id+'sR',t,.6,.4);DW(id+'bR',t,.8,.5);
+IN(id+'kL',t,.9,0,0,'drop',.5);IN(id+'kR',t,1.1,0,0,'drop',.5);DW(id+'kLb',t,.9,.4);DW(id+'kRb',t,1.1,.4);
+const a=K(t,[[2.41,0],[3.3,12,'b']]),ar=a*Math.PI/180;
+T(id+'bm',540,470,1,a);T(id+'pL',540-280*Math.cos(ar),470-280*Math.sin(ar));T(id+'pR',540+280*Math.cos(ar),470+280*Math.sin(ar));
+WR(id+'gl',U(t,2.9,3.5,'l'));
+WR(id+'h1',U(t,4.37,4.9,'l'));WR(id+'h2',U(t,4.8,5.3,'l'));T(id+'hb',1352,220,Math.max(U(t,5.3,5.6),.001),0,1,1);
+const st=[6.19,11.43,13.99],tl=[8.1,12.9,15.1];
+for(let i=0;i<3;i++){DW(id+'lb'+i,t,st[i],.5);DW(id+'ls'+i,t,st[i]+.1,.5);DW(id+'lk'+i,t,st[i]+.3,.4);FX(id+'lv'+i,t,[[tl[i],'tilt',-30]],0,0)}
+WR(id+'a0',U(t,6.19,6.6,'l'));X(id+'q',t<6.8?'':money(2400*U(t,6.8,8,'x')));WR(id+'b0',U(t,7.2,7.9,'l'));WR(id+'c0',U(t,9.5,10.7,'l'));
+DW(id+'sp1',t,11.3,.5);WR(id+'a1',U(t,11.43,12.3,'l'));WR(id+'b1',U(t,12.1,12.9,'l'));
+DW(id+'sp2',t,13.9,.5);WR(id+'a2',U(t,14,14.7,'l'));WR(id+'b2',U(t,14.5,15.3,'l'))});
+scene(15.0,id=>{const b=BG(id+'b','P',{w:1920,h:1080,seed:37});V[id]=b;
+const dd=`<g fill="none" stroke="#9a9384" stroke-width="3" stroke-linecap="round" opacity=".35"><path d="${RC(1780,170,34,34,91)}"/><path d="${RL(1745,170,1815,170,92)}${RL(1780,135,1780,205,93)}"/><path d="${RL(200,170,330,150,94)}${RL(210,205,300,195,95)}${RL(880,960,960,930,96)}"/></g>`;
+const L3=['income','IRA balance','your LINE'],Y=[400,520,650],OP=['the lowest LIFETIME tax','the most in the ROTH',"the SURVIVOR's years"],OY=[430,510,590];let s='',o='',k='';
+for(let i=0;i<3;i++){s+=`${SK(id+'g'+i,RL(320,Y[i]+22,780,Y[i]+22,i+5),'none',3,'#9a9384')}<g transform="translate(280 ${Y[i]})">${WT(id+'n'+i,String(i+1),60,'#d6453d','middle','mk')}</g><g transform="translate(330 ${Y[i]})">${WT(id+'t'+i,L3[i],48,INKC,'start')}</g>`;
+ o+=`${SK(id+'bx'+i,RR(1005,OY[i]-32,36,36,i+10),'none',4)}<g transform="translate(1065 ${OY[i]})">${WT(id+'o'+i,OP[i],44,INKC,'start')}</g>`}
+for(let i=0;i<4;i++){const x=1040+i*170;k+=`${SK(id+'k'+i,RR(x,680,130,140,i+20),'#fffdf6',5)}${SK(id+'kb'+i,RR(x,680,130,38,i+24),'#e8a39b',4)}<g transform="translate(${x+65} 710)">${WT(id+'kt'+i,'DEC',32,INKC,'middle')}</g><g transform="translate(${x+65} 795)">${WT(id+'kn'+i,'31',56,INKC,'middle','mk')}</g>`}
+return `<g id="${id}F">${b.far}${dd}</g><g id="${id}M">${b.mid}</g><g id="${id}W">
+${SK(id+'sh',RR(220,300,600,450,1),'#fffdf6',6)}${s}
+${MK(id+'ci','circle',320,610,240,55,'#d6453d',3)}
+${SK(id+'ar',AR(610,620,985,450,7),'none',6,'#d6453d')}
+<g transform="translate(1000 345)">${WT(id+'hd','what you care about most:',40,'#555555','start')}</g>
+${o}
+<rect id="${id}gb" x="0" y="0" width="720" height="180" fill="#f3c25c" opacity=".35"/>
+${k}
+<g transform="translate(1380 905)">${WT(id+'gw','your GOLDEN WINDOW',46,INKC,'middle')}</g>
+<g id="${id}st"><g transform="rotate(-5)"><path d="${RR(-290,-60,580,120,9)}" fill="#fffdf6" fill-opacity=".9" stroke="#d6453d" stroke-width="8" stroke-linejoin="round"/><text y="20" text-anchor="middle" font-size="56" fill="#d6453d" class="mk">DEADLINE: DEC 31</text></g></g>
+</g>`},(t,id)=>{const c=PCAM(t,id);LAY(id+'F',c,.3);LAY(id+'M',c,.6);LAY(id+'W',c,1);V[id].live(t);
+DW(id+'sh',t,0,.8);
+for(let i=0;i<3;i++){WR(id+'n'+i,U(t,.4+i*.3,.6+i*.3,'l'));WR(id+'t'+i,U(t,.5+i*.3,1+i*.3,'l'));DW(id+'g'+i,t,.5+i*.3,.4)}
+DW(id+'ci',t,1.64,.6);WR(id+'hd',U(t,2.2,3.2,'l'));
+DW(id+'ar',t,4.16,.5);
+const ot=[4.16,5.6,7.16];for(let i=0;i<3;i++){DW(id+'bx'+i,t,ot[i],.4);WR(id+'o'+i,U(t,ot[i]+.15,ot[i]+1.1,'l'))}
+for(let i=0;i<4;i++){const a=8.54+i*.2;DW(id+'k'+i,t,a,.6);DW(id+'kb'+i,t,a+.1,.5);WR(id+'kt'+i,U(t,a+.26,a+.46,'l'));WR(id+'kn'+i,U(t,a+.36,a+.66,'l'))}
+T(id+'gb',1020,665,Math.max(U(t,11.15,11.75,'io'),.001),0,1,1);WR(id+'gw',U(t,11.3,12.2,'l'));
+IN(id+'st',t,12.36,520,860,'stamp',.45)});
+</script></body></html>
