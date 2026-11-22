@@ -681,11 +681,13 @@ env:
 
     def chapter_list(al, titles, words):
         out = []
+        if titles and al['script'][:titles[0][0]].strip():
+            out.append((0.0, 'Introduction'))  # the script talks before its first chapter title
         for pos, title in titles:
             j = next((k for k, t in enumerate(al['src']) if t[0] >= pos), None)
             w = None if j is None else word_for_token(al, j, words, forward=True)
             if w is not None:
-                out.append((0.0 if not out else words[w]['s'], title))
+                out.append((0.0 if not out else words[w]['s'], title))  # YouTube needs the first chapter at 0:00
         return out
 
 
