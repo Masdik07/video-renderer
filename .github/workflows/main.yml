@@ -6,7 +6,8 @@
 # prompts/  leave empty, unless you made your prompts somewhere else: then put them here.
 # In the main folder: prompt_template.txt (your prompt, once) and script.txt (optional).
 # Everything appears on the Releases page, one entry per video.
-# Actions > Video pipeline > Run workflow: start a new video, make prompts, or make the final video.
+# Actions > Video pipeline > Run workflow: start a new video, make prompts, make the final video,
+# or clean up (deletes loose .html files in the main folder and every release except the newest video).
 name: Video pipeline
 
 on:
@@ -22,6 +23,7 @@ on:
           - Make the final video
           - Make prompts from the audio
           - Start a new video
+          - Clean up old files and releases
 
 permissions:
   contents: write
@@ -1076,6 +1078,7 @@ jobs:
       files: ${{ steps.p.outputs.files }}
       final: ${{ steps.p.outputs.final }}
       reset: ${{ steps.p.outputs.reset }}
+      cleanup: ${{ steps.p.outputs.cleanup }}
       tag: ${{ steps.p.outputs.tag }}
     env:
       GH_TOKEN: ${{ github.token }}
@@ -1088,7 +1091,7 @@ jobs:
         name: Work out what to do
         run: |
           shopt -s nullglob
-          prepare=false; final=false; reset=false; todo=()
+          prepare=false; final=false; reset=false; cleanup=false; todo=()
           own_prompts=false
           for f in prompts/*.txt prompts/*.md prompts/*.docx; do
             case "$(basename "$f")" in README.md) ;; *) own_prompts=true ;; esac
@@ -1105,6 +1108,7 @@ jobs:
             case "$TASK" in
               "Make prompts from the audio") prepare=true ;;
               "Start a new video") reset=true ;;
+              "Clean up old files and releases") cleanup=true ;;
               *)
                 final=true
                 have=""
@@ -1119,13 +1123,13 @@ jobs:
             echo "::notice title=Using your own prompts::There are prompts in the prompts folder, so no new prompts are made."
             prepare=false
           fi
-          if [ -z "$tag" ] && [ "$reset" = false ] && [ "$prepare" = false ] && { [ "${#todo[@]}" -gt 0 ] || [ "$final" = true ]; }; then
+          if [ -z "$tag" ] && [ "$reset" = false ] && [ "$cleanup" = false ] && [ "$prepare" = false ] && { [ "${#todo[@]}" -gt 0 ] || [ "$final" = true ]; }; then
             tag="video-$GITHUB_RUN_ID"
             gh release create "$tag" --target "$GITHUB_REF_NAME" --title "Video · $(date -u '+%d %b %Y')" --notes "Rendering parts..."
           fi
           json=$(printf '%s\n' "${todo[@]}" | sort -V | jq -Rnc '[inputs | select(length > 0)]')
           echo "prepare=$prepare final=$final reset=$reset tag=$tag render=$json"
-          { echo "prepare=$prepare"; echo "final=$final"; echo "reset=$reset"; echo "tag=$tag"; echo "files=$json"; } >> "$GITHUB_OUTPUT"
+          { echo "prepare=$prepare"; echo "final=$final"; echo "reset=$reset"; echo "cleanup=$cleanup"; echo "tag=$tag"; echo "files=$json"; } >> "$GITHUB_OUTPUT"
 
   reset:
     name: Start a new video
@@ -1153,6 +1157,34 @@ jobs:
           fi
           gh release create "video-$GITHUB_RUN_ID" --target "$GITHUB_REF_NAME" --latest \
             --title "Video · $(date -u '+%d %b %Y')" --notes "Upload your voice files to the **audio** folder to get the prompts."
+
+  cleanup:
+    name: Clean up
+    needs: plan
+    if: needs.plan.outputs.cleanup == 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Delete loose .html files in the main folder
+        run: |
+          git ls-files -- '*.html' | grep -v / | while read -r f; do git rm -q -- "$f"; done
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -q -m "Clean up loose HTML files"
+            git push -q
+          fi
+      - name: Delete every release except the newest video
+        run: |
+          keep=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[] | select(.tag_name | startswith("video-"))][0].tag_name // ""')
+          echo "Keeping: ${keep:-nothing}"
+          gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[].tag_name' > tags.txt
+          while read -r t; do
+            if [ -n "$t" ] && [ "$t" != "$keep" ]; then echo "Deleting $t"; gh release delete "$t" --yes --cleanup-tag || true; fi
+          done < tags.txt
 
   prepare:
     name: Make the prompts
