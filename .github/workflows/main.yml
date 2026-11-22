@@ -1,7 +1,8 @@
 # Video pipeline: voice files -> prompts -> rendered parts -> one finished video with your voice.
 #
 # audio/    upload your numbered voice files (1.mp3, 2.mp3 ...): the prompts are made from them.
-# html/     upload the HTML part for each prompt (01.html, 02.html ...): each part is rendered, and
+# html/     upload the HTML part for each prompt (01.html, 02.html ...), or a finished MP4 part
+#           (05.mp4) if you have no HTML for it: each part is rendered, and
 #           when every part is done the final video is made (frames held through every pause).
 # prompts/  leave empty, unless you made your prompts somewhere else: then put them here.
 # In the main folder: prompt_template.txt (your prompt, once) and script.txt (optional).
@@ -1104,7 +1105,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             changed=$(gh api "repos/$GH_REPO/compare/$BEFORE...$GITHUB_SHA" --jq '.files[] | select(.status != "removed") | .filename' || true)
             if grep -qiE '^audio/[^/]+\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|webm|mp4)$|^script\.txt$' <<< "$changed"; then prepare=true; fi
-            mapfile -t todo < <(grep -E '^html/[^/]+\.html$' <<< "$changed" || true)
+            mapfile -t todo < <(grep -iE '^html/[^/]+\.(html|mp4)$' <<< "$changed" || true)
             if [ "${#todo[@]}" -gt 0 ] || grep -qE '^prompts/' <<< "$changed"; then final=true; fi
           else
             case "$TASK" in
@@ -1115,7 +1116,7 @@ jobs:
                 final=true
                 have=""
                 if [ -n "$tag" ]; then have=$(gh release view "$tag" --json assets --jq '.assets[].name' || true); fi
-                for f in html/*.html; do
+                for f in html/*.html html/*.mp4 html/*.MP4; do
                   p=$(partname "$f")
                   if [ -z "$p" ] || ! grep -qxF -- "$p" <<< "$have"; then todo+=("$f"); fi
                 done ;;
@@ -1148,7 +1149,7 @@ jobs:
           mkdir -p audio html prompts
           git ls-files audio html prompts script.txt | grep -vE '(^|/)README\.md$' | while read -r f; do git rm -q -- "$f"; done
           echo "Upload your numbered voice files here (1.mp3, 2.mp3 ...) all at once. The prompts are made from them and appear on the Releases page." > audio/README.md
-          echo "Upload the HTML part for each prompt here, named with its number (01.html, 02.html ...). When every part is rendered, the final video appears on the Releases page." > html/README.md
+          echo "Upload the HTML part for each prompt here, named with its number (01.html, 02.html ...). For a part you only have as a video, upload the MP4 instead (05.mp4). When every part is ready, the final video appears on the Releases page." > html/README.md
           echo "Leave this folder empty, unless you made your prompts somewhere else: then put them here and they are used instead." > prompts/README.md
           git add audio/README.md html/README.md prompts/README.md
           if ! git diff --cached --quiet; then
@@ -1287,10 +1288,23 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           npm install --no-save --no-audit --no-fund --loglevel=error "playwright@$PLAYWRIGHT_VERSION" "ffmpeg-static@$FFMPEG_STATIC_VERSION"
-          npx playwright install --with-deps --only-shell chromium
+          case "$FILE" in *.html) npx playwright install --with-deps --only-shell chromium ;; esac
       - name: Render
         if: steps.cache.outputs.cache-hit != 'true'
-        run: node render.mjs "$FILE" --out out --fps "$FPS" --report --no-join
+        run: |
+          case "$FILE" in
+            *.html) node render.mjs "$FILE" --out out --fps "$FPS" --report --no-join ;;
+            *)
+              # A finished MP4 part: convert it to the same format as the rendered parts.
+              mkdir -p out
+              ff=$(node -p 'require("ffmpeg-static")')
+              "$ff" -hide_banner -loglevel error -y -i "$FILE" -map 0:v:0 \
+                -vf "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:-1:-1,fps=$FPS,format=yuv420p" \
+                -c:v libx264 -preset veryfast -crf 18 -tune animation -g "$FPS" \
+                -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv -movflags +faststart -f mp4 out/part.mp4
+              frames=$("$ff" -hide_banner -loglevel error -i out/part.mp4 -map 0:v:0 -c copy -f framecrc - | grep -vc '^#')
+              jq -n --argjson f "$frames" --argjson fps "$FPS" '{ok: true, duration: ($f / $fps), frames: $f, fps: $fps, problems: [], fonts: true}' > out/part.json ;;
+          esac
       - name: Remember the part for next time
         if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
