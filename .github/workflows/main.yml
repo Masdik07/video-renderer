@@ -1,41 +1,37 @@
-# Render videos: turns each whiteboard .html file in this repository into its own MP4 clip.
+# Video pipeline: voice files -> prompts -> rendered parts -> one finished video with your voice.
 #
-# Add or upload .html files at the top of the repository. Only the files you just added
-# or changed are rendered (about 4 minutes for an 80-second part). Each file gets its own
-# entry on the Releases page with its MP4, named after the file. Files that didn't change
-# are never rendered again. To make clips for files that don't have one yet:
-# Actions > Render videos > Run workflow.
-name: Render videos
+# audio/    upload your numbered voice files (1.mp3, 2.mp3 ...): the prompts are made from them.
+# html/     upload the HTML part for each prompt (01.html, 02.html ...): each part is rendered, and
+#           when every part is done the final video is made (frames held through every pause).
+# prompts/  leave empty, unless you made your prompts somewhere else: then put them here.
+# In the main folder: prompt_template.txt (your prompt, once) and script.txt (optional).
+# Everything appears on the Releases page, one entry per video.
+# Actions > Video pipeline > Run workflow: start a new video, make prompts, or make the final video.
+name: Video pipeline
 
 on:
   push:
-    paths: ['*.html']
+    paths: ['audio/**', 'script.txt', 'html/**', 'prompts/**']
   workflow_dispatch:
+    inputs:
+      task:
+        description: What to do
+        type: choice
+        default: Make the final video
+        options:
+          - Make the final video
+          - Make prompts from the audio
+          - Start a new video
 
 permissions:
   contents: write
 
 env:
   FPS: '30'
+  PARTS: '25'
+  WHISPER_MODEL: 'small.en'
   PLAYWRIGHT_VERSION: '1.63.0'
   FFMPEG_STATIC_VERSION: '5.2.0'
-  # File name -> clip name and release tag (same naming rules as render.mjs).
-  NAME_JS: >-
-    const p=require("path");const n=p.basename(process.argv[1]).replace(/\.html?$/i,"").replace(/[^A-Za-z0-9._-]+/g,"_").replace(/^[._]+/,"")||"part";console.log(n+"\t"+"clip-"+n.replace(/\./g,"_"))
-  # Render report -> the text shown on the clip's release page.
-  NOTES_JQ: |
-    def esc: tostring | gsub("<"; "&lt;") | gsub(">"; "&gt;");
-    def secs: (. * 10 | round) / 10 | tostring;
-    if .ok then
-      (if ((.problems // []) | length) > 0 then
-         .problems[0] as $p
-         | "⚠ **Bug in scene \($p.scene) at \($p.t | secs) s:** \($p.msg | esc)\n\nThat scene may look wrong. Ask the AI to fix this part, then upload it again with the same name."
-       else "✓ Rendered fine." end)
-      + "\n\n\(.duration | secs) seconds · 1920×1080 · \(.fps) fps"
-      + (if .fonts == false then "\n\n⚠ The fonts did not load, so a fallback font was used." else "" end)
-    else
-      "✖ **Not rendered:** \(.error | esc)\n\nUpload the fixed file with the same name to try again."
-    end
   RENDER_JS: |
     #!/usr/bin/env node
     /*
@@ -385,45 +381,842 @@ env:
     }
 
     main().catch(e => fail(e && e.stack || String(e)));
+  PIPELINE_PY: |
+    #!/usr/bin/env python3
+    """pipeline.py - the free steps of the whiteboard video pipeline.
+
+      prepare   joins the voice files, finds the time of every word (Whisper, free), splits the
+                speech into parts at sentence ends and writes one prompt per part from your prompt
+                template:  out/prompts.zip, out/timeline.json, out/notes.md
+      assemble  puts every rendered clip on the voice-over at the second its part starts, holds the
+                clip's last frame through each pause before the next part, adds the voice and writes
+                one finished MP4. Part start times come from timeline.json (made by prepare) or, for
+                prompts made elsewhere, from matching each prompt's TRANSCRIBE timing to the audio.
+
+      python3 pipeline.py prepare  --audio audio --out out [--script script.txt] [--template prompt_template.txt]
+      python3 pipeline.py assemble --audio audio --clips clips --out FINAL_VIDEO.mp4 (--timeline timeline.json | --prompts prompts)
+    """
+    import argparse, json, os, re, subprocess, sys, tempfile, wave, zipfile
+    from difflib import SequenceMatcher
+
+    FFMPEG = os.environ.get('FFMPEG_PATH') or 'ffmpeg'
+    AUDIO_EXT = ('.mp3', '.wav', '.m4a', '.aac', '.ogg', '.oga', '.opus', '.flac', '.webm', '.mp4')
+    # Must match render.mjs exactly, so the freeze frames join the clips without re-encoding them.
+    X264 = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-tune', 'animation', '-pix_fmt', 'yuv420p',
+            '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv']
+
+
+    def fail(msg):
+        print(f'ERROR: {msg}', file=sys.stderr)
+        sys.exit(1)
+
+
+    def natural_key(s):
+        return [int(t) if t.isdigit() else t.lower() for t in re.split(r'(\d+)', s)]
+
+
+    def first_number(name):
+        m = re.search(r'\d+', os.path.basename(name))
+        return int(m.group()) if m else None
+
+
+    def run(args, **kw):
+        r = subprocess.run(args, capture_output=True, text=True, **kw)
+        if r.returncode != 0:
+            fail(f'{os.path.basename(args[0])} failed: {r.stderr.strip()[-1500:]}')
+        return r
+
+
+    def clock(s):
+        s = max(0.0, s)
+        m = int(s // 60)
+        return f'{m}:{s - 60 * m:04.1f}'
+
+
+    # ---------------- audio ----------------
+    def list_audio(folder):
+        if not os.path.isdir(folder):
+            fail(f'No "{folder}" folder. Upload your numbered voice files into a folder called {folder}.')
+        files = sorted((f for f in os.listdir(folder) if f.lower().endswith(AUDIO_EXT)), key=natural_key)
+        if not files:
+            fail(f'No audio files in "{folder}".')
+        return [os.path.join(folder, f) for f in files]
+
+
+    def join_audio(files, out_m4a, out_wav):
+        """Joins the voice files in name order: AAC for the final video, 16 kHz mono WAV for analysis."""
+        args = [FFMPEG, '-hide_banner', '-loglevel', 'error', '-y']
+        for f in files:
+            args += ['-i', f]
+        chains = ''.join(f'[{i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a{i}];' for i in range(len(files)))
+        labels = ''.join(f'[a{i}]' for i in range(len(files)))
+        graph = f'{chains}{labels}concat=n={len(files)}:v=0:a=1[cat];[cat]asplit=2[hq][lo];[lo]aresample=16000,aformat=channel_layouts=mono[asr]'
+        args += ['-filter_complex', graph, '-map', '[hq]', '-c:a', 'aac', '-b:a', '192k', out_m4a,
+                 '-map', '[asr]', '-c:a', 'pcm_s16le', out_wav]
+        run(args)
+        with wave.open(out_wav) as w:
+            return w.getnframes() / w.getframerate()
+
+
+    def read_wav(path):
+        import numpy as np
+        with wave.open(path) as w:
+            data = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768.0
+            return data, w.getframerate()
+
+
+    # ---------------- words ----------------
+    def transcribe(wav_path, model_name):
+        from faster_whisper import WhisperModel
+        audio, sr = read_wav(wav_path)
+        model = WhisperModel(model_name, device='cpu', compute_type='int8', cpu_threads=os.cpu_count() or 2)
+        segments, _ = model.transcribe(audio, language='en', word_timestamps=True, beam_size=5,
+                                       condition_on_previous_text=False, vad_filter=False)
+        words = []
+        for seg in segments:
+            for w in seg.words:
+                text = w.word.strip()
+                if not text:
+                    continue
+                # Whisper splits numbers into pieces ("50" ",000", "12" "%", "1" ".09"): glue them back.
+                if words and re.match(r'^[,.%]|^-\d', text) and re.search(r'\d$', words[-1]['w']):
+                    prev = words[-1]
+                    prev['w'] += text[1:] if text.startswith('-') else text
+                    prev['e'] = round(w.end, 3)
+                    continue
+                if words and re.fullmatch(r'[^\w$]+', text):
+                    words[-1]['w'] += text
+                    words[-1]['e'] = round(w.end, 3)
+                    continue
+                words.append({'w': text, 's': round(w.start, 3), 'e': round(w.end, 3)})
+        for a, b in zip(words, words[1:]):  # keep times in order
+            b['s'] = max(b['s'], a['s'])
+            b['e'] = max(b['e'], b['s'])
+        return words
+
+
+    SENT_END = re.compile(r'[.?!]["\'”’)\]]*$')
+
+
+    def split_parts(words, n_parts, flags=None):
+        """Cuts the speech into n parts at natural points: chapter changes first, then paragraph ends,
+        then sentence ends with longer pauses, while keeping the part lengths reasonably even.
+        The parts always cover every word, back to back, so nothing is ever skipped."""
+        flags = flags or {}
+        total = words[-1]['e'] - words[0]['s']
+        cands = [(-1, words[0]['s'], 0.0)]            # (last word of a part, start of the next one, bonus)
+        for i in range(len(words) - 1):
+            pause = max(0.0, words[i + 1]['s'] - words[i]['e'])
+            kind = flags.get(i)
+            if not kind and not SENT_END.search(words[i]['w']) and pause < 0.8:
+                continue
+            cands.append((i, words[i + 1]['s'], {'chapter': 4.0, 'para': 1.5}.get(kind, 0.0) + 0.8 * min(pause, 1.0)))
+        cands.append((len(words) - 1, None, 0.0))
+        last = len(cands) - 1
+        n = max(1, min(n_parts, last, int(total // 20) or 1))
+        ideal = total / n
+        for lo, hi in ((0.5, 1.7), (0.3, 2.5), (0.0, 1e9)):
+            inf = float('inf')
+            best = [[inf] * len(cands) for _ in range(n + 1)]
+            back = [[-1] * len(cands) for _ in range(n + 1)]
+            best[0][0] = 0.0
+            for k in range(1, n + 1):
+                for q in range(1, len(cands)):
+                    if (q == last) != (k == n):
+                        continue
+                    end = words[cands[q][0]]['e']
+                    for p in range(q - 1, -1, -1):
+                        length = end - cands[p][1]
+                        if length > hi * ideal:
+                            break
+                        if length < lo * ideal or best[k - 1][p] == inf:
+                            continue
+                        c = best[k - 1][p] + 6 * ((length - ideal) / ideal) ** 2 - cands[q][2]
+                        if c < best[k][q]:
+                            best[k][q], back[k][q] = c, p
+            if best[n][last] < inf:
+                break
+        cuts, q = [], last
+        for k in range(n, 0, -1):
+            cuts.append(cands[q][0])
+            q = back[k][q]
+        parts, start = [], 0
+        for c in reversed(cuts):
+            parts.append(words[start:c + 1])
+            start = c + 1
+        return parts
+
+
+    def transcript_lines(part):
+        s0 = part[0]['s']
+        lines, cur = [], []
+        for i, w in enumerate(part):
+            if cur and (w['s'] - cur[-1]['e'] >= 0.3 or len(cur) >= 10):
+                lines.append(cur)
+                cur = []
+            cur.append(w)
+        if cur:
+            lines.append(cur)
+        out = [f"[{l[0]['s'] - s0:.2f} - {l[-1]['e'] - s0:.2f}] {' '.join(w['w'] for w in l)}" for l in lines]
+        return out, part[-1]['e'] - s0
+
+
+    # ---------------- script ----------------
+    VERIFY = re.compile(r'\[\s*verify[^\]]*\]', re.I)
+    NUMBERED = re.compile(r'(chapter|part|section)\s+(\d+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten)\b', re.I)
+
+
+    def parse_script(text):
+        """Splits your script into the spoken text and the chapter titles. A chapter title is a line that
+        starts with # or "Chapter 3", or a short line on its own, without end punctuation, followed by a
+        new sentence. Returns (spoken text, [(position in spoken text, title)])."""
+        lines = VERIFY.sub('', text.replace('\r\n', '\n')).split('\n')
+        keep, titles = [], []
+        for i, line in enumerate(lines):
+            s = line.strip()
+            nxt = next((l.strip() for l in lines[i + 1:] if l.strip()), '')
+            alone = i == 0 or not lines[i - 1].strip()
+            heading = bool(s) and not SENT_END.search(s) and (
+                s.startswith('#') or (NUMBERED.match(s) and len(s) <= 120) or
+                (alone and len(s) <= 90 and len(s.split()) >= 2 and not re.search(r'[.?!]\s', s)
+                 and not s.endswith((',', ';', ':')) and not s.startswith(('-', '•', '*')) and nxt[:1].isupper()))
+            if heading:
+                title = re.sub(r'^#+\s*', '', s)
+                title = re.sub(r'^' + NUMBERED.pattern + r'\s*[:.\-–—]*\s*', '', title, flags=re.I).strip() or title
+                titles.append((len('\n'.join(keep)) + 1, title))
+            else:
+                keep.append(line)
+        return '\n'.join(keep), titles
+
+
+    def norm_tokens(text):
+        t = text.lower().replace('%', ' percent ').replace('$', ' ').replace('—', ' ').replace('–', ' ')
+        t = re.sub(r'(?<=\d),(?=\d)', '', t)
+        out = []
+        for tok in re.split(r'[\s\-/]+', t):
+            tok = re.sub(r'^[^\w]+|[^\w]+$', '', tok)
+            tok = re.sub(r"[^\w.']", '', tok)
+            if tok and tok != 'and':
+                out.append(tok)
+        return out
+
+
+    def align_script(script, words):
+        """Lines up the script's words with the spoken words. Returns None if they don't match well."""
+        src = [(m.start(), m.end(), m.group()) for m in re.finditer(r'\S+', script)]
+        a, a_src = [], []
+        for i, (_, _, w) in enumerate(src):
+            for t in norm_tokens(w):
+                a.append(t); a_src.append(i)
+        b, b_word = [], []
+        for j, w in enumerate(words):
+            for t in norm_tokens(w['w']):
+                b.append(t); b_word.append(j)
+        if not a or not b:
+            return None
+        blocks = SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks()
+        if sum(m.size for m in blocks) < 0.6 * min(len(a), len(b)):
+            return None
+        w2s, s2w = {}, {}
+        for m in blocks:
+            for d in range(m.size):
+                w2s.setdefault(b_word[m.b + d], a_src[m.a + d])
+                s2w.setdefault(a_src[m.a + d], b_word[m.b + d])
+        return {'script': script, 'src': src, 'w2s': w2s, 's2w': s2w}
+
+
+    def word_for_token(al, j, words, forward=False):
+        """The spoken word for script token j: matched directly, or found from the nearest matched token."""
+        if j in al['s2w']:
+            return al['s2w'][j]
+        rng = range(j + 1, min(j + 15, len(al['src']))) if forward else range(j - 1, max(-1, j - 15), -1)
+        for k in rng:
+            if k in al['s2w']:
+                w = al['s2w'][k] - (k - j)
+                if not forward:  # walk on to the end of the sentence
+                    for x in range(max(0, al['s2w'][k]), min(len(words), al['s2w'][k] + 12)):
+                        if SENT_END.search(words[x]['w']):
+                            return x
+                return max(0, min(len(words) - 1, w))
+        return None
+
+
+    def cut_hints(al, titles, words):
+        """Marks the spoken words that end a chapter or a paragraph: the natural places to cut."""
+        script, src, hints = al['script'], al['src'], {}
+        starts = [p for p, _ in titles]
+        for j, (s0, e0, tok) in enumerate(src):
+            if not SENT_END.search(tok):
+                continue
+            nxt = src[j + 1][0] if j + 1 < len(src) else len(script)
+            kind = 'chapter' if any(e0 <= p <= nxt for p in starts) else ('para' if '\n' in script[e0:nxt] else None)
+            if kind:
+                w = word_for_token(al, j, words)
+                if w is not None and hints.get(w) != 'chapter':
+                    hints[w] = kind
+        return hints
+
+
+    def script_parts(al, parts):
+        """Each part's sentences from the original script, so figures stay written as in your script."""
+        script, src = al['script'], al['src']
+        bounds, last_word = [], -1
+        for p in parts[:-1]:
+            last_word += len(p)
+            src_i = next((al['w2s'][j] for j in range(last_word, max(-1, last_word - 40), -1) if j in al['w2s']), None)
+            if src_i is None:
+                return None
+            m = re.compile(r'[.?!]["\'”’)\]]*(?=\s|$)').search(script, src[src_i][1] - 1)
+            bounds.append(max(m.end() if m else src[src_i][1], bounds[-1] if bounds else 0))
+        edges = [0] + bounds + [len(script)]
+        return [re.sub(r'\s*\n\s*', ' ', script[x:y]).strip() for x, y in zip(edges, edges[1:])]
+
+
+    def ts(sec):
+        s = int(sec)
+        return f'{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}' if s >= 3600 else f'{s // 60}:{s % 60:02d}'
+
+
+    def chapter_list(al, titles, words):
+        out = []
+        for pos, title in titles:
+            j = next((k for k, t in enumerate(al['src']) if t[0] >= pos), None)
+            w = None if j is None else word_for_token(al, j, words, forward=True)
+            if w is not None:
+                out.append((0.0 if not out else words[w]['s'], title))
+        return out
+
+
+    DESCRIPTION_PROMPT = """Write a YouTube description for the script below.
+
+    Keep it short: under 1,500 characters in total, not counting the Chapters block.
+
+    Format (plain text, no markdown, use • for bullets):
+    1. Opening: two short sentences. The common belief or problem, then the surprising result with the headline numbers and who the example is about.
+    2. A one-line lead-in ("In this video we walk through:"), then one bullet per chapter, at most 12 words each: its key figure and main takeaway.
+    3. "Assumptions:" one short line covering the return assumption, today's dollars, taxes, and the test the plan has to pass.
+    4. "Sources:" one line naming each source, with the figure it supports in parentheses.
+    5. One-line disclaimer: this is education, not personalized financial advice.
+    {chapter_step}
+    Rules:
+    - Numbers first, no hype.
+    - Use only numbers and sources that appear in the script.
+    - Leave out anything still marked [VERIFY].
+    - Give the whole description in one code block so I can copy it in one go.
+    {chapters}
+    SCRIPT:
+    {script}
+    """
+
+
+    def write_extras(script_raw, words, outdir):
+        """chapters.txt (YouTube chapters from your script's chapter titles) and description_prompt.txt."""
+        clean, titles = parse_script(script_raw)
+        al = align_script(clean, words)
+        chapters = chapter_list(al, titles, words) if al and titles else []
+        block = ''
+        if chapters:
+            block = 'Chapters :\n' + '\n'.join(f'{ts(t)} : {title}' for t, title in chapters) + '\n'
+            with open(os.path.join(outdir, 'chapters.txt'), 'w', encoding='utf-8') as f:
+                f.write(block)
+        with open(os.path.join(outdir, 'description_prompt.txt'), 'w', encoding='utf-8') as f:
+            f.write(DESCRIPTION_PROMPT.format(
+                chapter_step='6. Then the Chapters block below, copied exactly.\n' if chapters else '',
+                chapters=f'\n{block}' if chapters else '', script=script_raw.strip()))
+        return chapters
+
+
+    # ---------------- prompts ----------------
+    DEFAULT_TEMPLATE = """# SCRIPT PART TO ANIMATE
+    <<<END SCRIPT>>>
+
+    # TRANSCRIBE (timings; the video length must equal the total length shown here)
+    <<<END TRANSCRIBE>>>
+    """
+    SCRIPT_RE = re.compile(r'(#\s*SCRIPT PART TO ANIMATE[^\n]*\n)(.*?)(<<<END SCRIPT>>>)', re.S | re.I)
+    TRANS_RE = re.compile(r'(#\s*TRANSCRIBE[^\n]*\n)(.*?)(<<<END TRANSCRIBE>>>)', re.S | re.I)
+
+
+    def find_template(path):
+        """Your prompt: the given file, or any .txt/.md in the main folder with both sections."""
+        candidates = [path] if path else []
+        candidates += sorted((f for f in os.listdir('.') if f.lower().endswith(('.txt', '.md')) and f.lower() != 'script.txt'), key=natural_key)
+        for f in candidates:
+            if f and os.path.isfile(f):
+                t = open(f, encoding='utf-8', errors='replace').read()
+                if SCRIPT_RE.search(t) and TRANS_RE.search(t):
+                    return f
+        return None
+
+
+    def fill_template(tpl, script_text, lines, total):
+        trans = '\n'.join(lines) + f'\nTotal length: {total:.2f} s\n'
+        tpl = SCRIPT_RE.sub(lambda m: m.group(1) + script_text.strip() + '\n' + m.group(3), tpl, count=1)
+        return TRANS_RE.sub(lambda m: m.group(1) + trans + m.group(3), tpl, count=1)
+
+
+    def prepare(args):
+        os.makedirs(args.out, exist_ok=True)
+        files = list_audio(args.audio)
+        m4a, wav = os.path.join(args.out, 'voice.m4a'), os.path.join(args.out, 'voice16k.wav')
+        dur = join_audio(files, m4a, wav)
+        print(f'Joined {len(files)} voice file(s): {clock(dur)}')
+        words = transcribe(wav, args.model)
+        if len(words) < 3:
+            fail('No speech found in the audio.')
+        print(f'Found {len(words)} words')
+        tpl = DEFAULT_TEMPLATE
+        notes = []
+        template = find_template(args.template)
+        if template:
+            tpl = open(template, encoding='utf-8', errors='replace').read()
+            print(f'Prompt template: {template}')
+        else:
+            notes.append('⚠ No prompt file with "# SCRIPT PART TO ANIMATE … <<<END SCRIPT>>>" and "# TRANSCRIBE … <<<END TRANSCRIBE>>>" sections was found in the main folder, so the prompts contain only the script part and the timings. Upload your prompt (.txt) to the main folder to get full prompts.')
+        al, titles, script_raw = None, [], None
+        if args.script and os.path.isfile(args.script):
+            script_raw = open(args.script, encoding='utf-8', errors='replace').read()
+            clean, titles = parse_script(script_raw)
+            al = align_script(clean, words)
+            if al is None:
+                notes.append('⚠ script.txt didn\'t match the voice-over closely enough, so the parts were cut at pauses and their script text was taken from the speech itself.')
+            else:
+                print(f'Script matched; {len(titles)} chapter title(s) found: ' + ' | '.join(t for _, t in titles))
+        parts = split_parts(words, args.parts, cut_hints(al, titles, words) if al else None)
+        texts = script_parts(al, parts) if al else None
+        if texts is None:
+            texts = [' '.join(w['w'] for w in p) for p in parts]
+        if script_raw:
+            chapters = write_extras(script_raw, words, args.out)
+            if titles and not chapters:
+                notes.append('⚠ The chapter titles in script.txt could not be placed in the audio, so no chapter list was made.')
+        width = max(2, len(str(len(parts))))
+        pdir = os.path.join(args.out, 'prompts')
+        os.makedirs(pdir, exist_ok=True)
+        timeline = {'version': 1, 'audio_files': [os.path.basename(f) for f in files], 'audio_seconds': round(dur, 3), 'parts': []}
+        zpath = os.path.join(args.out, 'prompts.zip')
+        with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED) as z:
+            for n, (p, text) in enumerate(zip(parts, texts), 1):
+                lines, total = transcript_lines(p)
+                name = f'{n:0{width}d}.txt'
+                body = fill_template(tpl, text, lines, total)
+                with open(os.path.join(pdir, name), 'w', encoding='utf-8') as f:
+                    f.write(body)
+                z.writestr(name, body)
+                timeline['parts'].append({'n': n, 'prompt': name, 'start': p[0]['s'], 'end': p[-1]['e'],
+                                          'length': round(total, 2), 'first': ' '.join(w['w'] for w in p[:6])})
+            cut = ['Where each prompt sits in your voice-over (all voice files joined in name order).',
+                   "Each prompt's timings start at 0.00 from its cut start.", '']
+            cut += [f"{x['n']:0{width}d}  cut {clock(x['start'])} -> {clock(x['end'])}  ({x['length']:.1f} s)" for x in timeline['parts']]
+            z.writestr('CUT_POINTS.txt', '\n'.join(cut) + '\n')
+        with open(os.path.join(args.out, 'timeline.json'), 'w') as f:
+            json.dump(timeline, f, indent=1)
+        with open(os.path.join(args.out, 'words.json'), 'w') as f:
+            json.dump(words, f)
+        lens = [x['length'] for x in timeline['parts']]
+        print(f'{len(parts)} parts, {min(lens):.1f}-{max(lens):.1f} s each')
+        with open(os.path.join(args.out, 'notes_prepare.md'), 'w') as f:
+            f.write('\n\n'.join(notes))
+
+
+    # ---------------- matching prompts made elsewhere ----------------
+    def read_prompt_text(path):
+        if path.lower().endswith('.docx'):
+            with zipfile.ZipFile(path) as z:
+                xml = z.read('word/document.xml').decode('utf-8', 'replace')
+            xml = re.sub(r'</w:p>', '\n', xml)
+            return re.sub(r'<[^>]+>', '', xml).replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>')
+        return open(path, encoding='utf-8', errors='replace').read()
+
+
+    def parse_prompt(path):
+        text = read_prompt_text(path)
+        m = TRANS_RE.search(text)
+        body = m.group(2) if m else text
+        lines = [(float(a), float(b), t.strip()) for a, b, t in
+                 re.findall(r'\[\s*(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*\]([^\n]*)', body)]
+        tot = re.search(r'Total length:\s*(\d+(?:\.\d+)?)', body)
+        if not lines:
+            return None
+        return {'lines': lines, 'length': float(tot.group(1)) if tot else lines[-1][1]}
+
+
+    def match_prompts(prompt_dir, words):
+        """Finds where each part starts: the first word of every TRANSCRIBE line is looked up in the
+        word-by-word timing of the audio, and the part's start is the median of those offsets."""
+        from statistics import median
+        files = sorted((f for f in os.listdir(prompt_dir) if f.lower().endswith(('.txt', '.md', '.docx'))), key=natural_key)
+        parts = []
+        for f in files:
+            p = parse_prompt(os.path.join(prompt_dir, f))
+            if p:
+                p['n'] = first_number(f) or len(parts) + 1
+                p['prompt'] = f
+                parts.append(p)
+        if not parts:
+            fail(f'No prompts with a TRANSCRIBE section in "{prompt_dir}".')
+        parts.sort(key=lambda p: p['n'])
+        a, a_info = [], []          # prompt tokens: (part index, line start or None)
+        for pi, p in enumerate(parts):
+            for s, _, text in p['lines']:
+                for ti, tok in enumerate(norm_tokens(text)):
+                    a.append(tok); a_info.append((pi, s if ti == 0 else None))
+        b, b_time = [], []
+        for w in words:
+            for ti, tok in enumerate(norm_tokens(w['w'])):
+                b.append(tok); b_time.append(w['s'] if ti == 0 else None)
+        offsets = [[] for _ in parts]
+        hits = [0] * len(parts)
+        for m in SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks():
+            for d in range(m.size):
+                pi, line_start = a_info[m.a + d]
+                hits[pi] += 1
+                if line_start is not None and b_time[m.b + d] is not None:
+                    offsets[pi].append(b_time[m.b + d] - line_start)
+        out = []
+        for pi, p in enumerate(parts):
+            if not offsets[pi]:
+                fail(f'Could not find part {p["n"]} ({p["prompt"]}) in the audio. Is it the right audio for these prompts?')
+            tokens = sum(len(norm_tokens(t)) for _, _, t in p['lines'])
+            out.append({'n': p['n'], 'prompt': p['prompt'], 'start': round(median(offsets[pi]), 3),
+                        'length': p['length'], 'fit': round(hits[pi] / max(1, tokens), 2)})
+        return out
+
+
+    # ---------------- final video ----------------
+    def count_frames(path):
+        # one line per video packet (= frame), without decoding anything
+        r = subprocess.run([FFMPEG, '-hide_banner', '-loglevel', 'error', '-i', path, '-map', '0:v:0', '-c', 'copy', '-f', 'framecrc', '-'],
+                           capture_output=True, text=True)
+        n = sum(1 for line in r.stdout.splitlines() if line and not line.startswith('#'))
+        if r.returncode != 0 or not n:
+            fail(f'Could not read {os.path.basename(path)}: {r.stderr.strip()[-300:]}')
+        return n
+
+
+    def grab_frame(clip, which, out_yuv):
+        # decode only what's needed: the first frame, or the last half second (never the whole clip)
+        pre = ['-sseof', '-0.5'] if which == 'last' else []
+        post = ['-frames:v', '1'] if which == 'first' else []
+        r = subprocess.run([FFMPEG, '-hide_banner', '-loglevel', 'error', *pre, '-i', clip, '-map', '0:v:0', *post,
+                            '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-'], capture_output=True)
+        size = 1920 * 1080 * 3 // 2
+        if r.returncode != 0 or len(r.stdout) < size:
+            fail(f'Could not read a frame of {os.path.basename(clip)}')
+        frame = r.stdout[:size] if which == 'first' else r.stdout[-size:]
+        with open(out_yuv, 'wb') as f:
+            f.write(frame)
+
+
+    def still(yuv, frames, fps, out):
+        run([FFMPEG, '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', '1920x1080',
+             '-framerate', str(fps), '-stream_loop', '-1', '-i', yuv, '-frames:v', str(frames), *X264, '-g', str(fps),
+             '-movflags', '+faststart', out])
+
+
+    def trim(clip, frames, fps, out):
+        run([FFMPEG, '-hide_banner', '-loglevel', 'error', '-y', '-i', clip, '-map', '0:v:0', '-frames:v', str(frames),
+             *X264, '-g', str(fps), '-movflags', '+faststart', out])
+
+
+    def find_clips(folder):
+        clips = {}
+        for f in os.listdir(folder):
+            if f.lower().endswith('.mp4') and not f.upper().startswith('FINAL'):
+                n = first_number(f)
+                if n is not None:
+                    clips.setdefault(n, os.path.join(folder, f))
+        return clips
+
+
+    def assemble(args):
+        fps = args.fps
+        work = tempfile.mkdtemp(prefix='assemble-')
+        m4a, wav = os.path.join(work, 'voice.m4a'), os.path.join(work, 'voice16k.wav')
+        dur = join_audio(list_audio(args.audio), m4a, wav)
+        if args.timeline:
+            tl = json.load(open(args.timeline))
+            parts = [{'n': p['n'], 'prompt': p.get('prompt', ''), 'start': p['start'], 'length': p['length'], 'fit': None} for p in tl['parts']]
+            if abs(tl.get('audio_seconds', dur) - dur) > 0.5:
+                print(f'WARNING: the audio is {dur:.1f} s now but was {tl["audio_seconds"]:.1f} s when the prompts were made.')
+        else:
+            print('Finding where each prompt starts in the audio...')
+            words = transcribe(wav, args.model)
+            parts = match_prompts(args.prompts, words)
+            if args.script and os.path.isfile(args.script):  # chapters and description prompt for prompts made elsewhere
+                write_extras(open(args.script, encoding='utf-8', errors='replace').read(), words, os.path.dirname(os.path.abspath(args.out)))
+        clips = find_clips(args.clips)
+        missing = [p['n'] for p in parts if p['n'] not in clips]
+        if missing:
+            fail('Missing clips for part(s): ' + ', '.join(f'{n:02d}' for n in missing))
+        total_frames = round(dur * fps)
+        starts = [round(p['start'] * fps) for p in parts] + [total_frames]
+        segs, report, k = [], [], 0
+        if starts[0] > 0:
+            y = os.path.join(work, 'first.yuv'); grab_frame(clips[parts[0]['n']], 'first', y)
+            out = os.path.join(work, f'seg{k:03d}.mp4'); k += 1
+            still(y, starts[0], fps, out); segs.append(out)
+        for i, p in enumerate(parts):
+            clip = clips[p['n']]
+            have = count_frames(clip)
+            slot = starts[i + 1] - starts[i]
+            if slot <= 0:
+                fail(f'Part {p["n"]:02d} starts before part {parts[i - 1]["n"]:02d} ends. Check the clip numbers.')
+            if have > slot:
+                out = os.path.join(work, f'seg{k:03d}.mp4'); k += 1
+                trim(clip, slot, fps, out); segs.append(out)
+                report.append((p, have, -(have - slot)))
+            else:
+                segs.append(os.path.abspath(clip))
+                if slot > have:
+                    y = os.path.join(work, f'last{i}.yuv'); grab_frame(clip, 'last', y)
+                    out = os.path.join(work, f'seg{k:03d}.mp4'); k += 1
+                    still(y, slot - have, fps, out); segs.append(out)
+                report.append((p, have, slot - have))
+        lst = os.path.join(work, 'list.txt')
+        with open(lst, 'w') as f:
+            f.writelines(f"file '{s}'\n" for s in segs)
+        run([FFMPEG, '-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-i', m4a,
+             '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', '-movflags', '+faststart', args.out])
+        lines = ['| Part | Starts at | Clip | Held after |', '|---|---|---|---|']
+        for p, have, extra in report:
+            held = f'{extra / fps:.2f} s' if extra > 0 else ('–' if extra == 0 else f'cut {-extra / fps:.2f} s')
+            fit = '' if p['fit'] is None else (' ⚠ check' if p['fit'] < 0.5 else '')
+            lines.append(f"| {p['n']:02d} | {clock(p['start'])}{fit} | {have / fps:.1f} s | {held} |")
+        print('\n'.join(lines))
+        print(f'Final video: {clock(dur)}, {os.path.getsize(args.out) / 1048576:.0f} MB')
+        if args.report:
+            with open(args.report, 'w') as f:
+                json.dump({'seconds': round(dur, 2), 'parts': len(parts), 'table': lines}, f)
+
+
+    def notes(args):
+        """The short status shown at the top of the video's entry on the Releases page."""
+        data = json.load(open(args.assets)) if args.assets and os.path.exists(args.assets) else {}
+        assets = {a['name']: a for a in data.get('assets', [])}
+        base = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{args.repo}/releases/download/{args.tag}/"
+        expected = []
+        if args.timeline and os.path.exists(args.timeline):
+            expected = [p['n'] for p in json.load(open(args.timeline))['parts']]
+        elif args.prompts and os.path.isdir(args.prompts):
+            expected = sorted({first_number(f) for f in os.listdir(args.prompts)
+                               if f.lower().endswith(('.txt', '.md', '.docx')) and f != 'README.md' and first_number(f) is not None})
+        clips = {first_number(n): a for n, a in assets.items() if re.fullmatch(r'part-\d+\.mp4', n)}
+        out = []
+        if 'FINAL_VIDEO.mp4' in assets:
+            out.append(f'## ▶ [Download the final video]({base}FINAL_VIDEO.mp4)')
+            if args.final and os.path.exists(args.final):
+                r = json.load(open(args.final))
+                out.append(f"{clock(r['seconds'])[:-2]} long · {r['parts']} parts · 1920×1080 · 30 fps")
+        elif expected:
+            missing = [n for n in expected if n not in clips]
+            if missing:
+                shown = ', '.join(f'{n:02d}' for n in missing[:30]) + (' …' if len(missing) > 30 else '')
+                out.append(f'## Waiting for {len(missing)} part{"s" if len(missing) != 1 else ""}: {shown}')
+                out.append(f'{len(expected) - len(missing)} of {len(expected)} parts are rendered. Upload the missing HTML files to the **html** folder.')
+            else:
+                out.append('## All parts are rendered')
+        elif clips:
+            out.append(f'## {len(clips)} part{"s" if len(clips) != 1 else ""} rendered')
+            out.append('For the final video, upload your voice files to the **audio** folder, or put your own prompts in the **prompts** folder.')
+        else:
+            out.append('## Upload your voice files to the **audio** folder to get the prompts')
+        if 'prompts.zip' in assets:
+            out.append(f'Prompts: [prompts.zip]({base}prompts.zip) · {len(expected)} parts')
+        if 'description_prompt.txt' in assets:
+            out.append(f'YouTube description: copy [description_prompt.txt]({base}description_prompt.txt) into Claude (it includes the script and the chapters).')
+        if args.chapters and os.path.exists(args.chapters):
+            out.append('```\n' + open(args.chapters, encoding='utf-8').read().strip() + '\n```')
+        warn = [a.get('label') or '' for _, a in sorted(clips.items()) if '⚠' in (a.get('label') or '')]
+        if warn:
+            out.append('\n'.join(f'- {w}: that scene may look wrong. Ask the AI to fix this part and upload it again.' for w in warn))
+        if args.extra and os.path.exists(args.extra):
+            extra = [l for l in open(args.extra, encoding='utf-8').read().splitlines() if l.strip() and not l.startswith('Missing clips')]
+            if extra:
+                out.append('\n'.join(extra))
+        print('\n\n'.join(out))
+
+
+    def main():
+        ap = argparse.ArgumentParser()
+        sub = ap.add_subparsers(dest='cmd', required=True)
+        p = sub.add_parser('prepare')
+        p.add_argument('--audio', default='audio'); p.add_argument('--out', default='out')
+        p.add_argument('--script'); p.add_argument('--template')
+        p.add_argument('--parts', type=int, default=int(os.environ.get('PARTS', 25)))
+        p.add_argument('--model', default=os.environ.get('WHISPER_MODEL', 'small.en'))
+        a = sub.add_parser('assemble')
+        a.add_argument('--audio', default='audio'); a.add_argument('--clips', required=True); a.add_argument('--out', required=True)
+        a.add_argument('--timeline'); a.add_argument('--prompts'); a.add_argument('--report'); a.add_argument('--script')
+        a.add_argument('--model', default=os.environ.get('WHISPER_MODEL', 'small.en'))
+        a.add_argument('--fps', type=int, default=int(os.environ.get('FPS', 30)))
+        n = sub.add_parser('notes')
+        for opt in ('--assets', '--timeline', '--prompts', '--final', '--extra', '--tag', '--repo', '--chapters'):
+            n.add_argument(opt)
+        args = ap.parse_args()
+        if args.cmd == 'prepare':
+            prepare(args)
+        elif args.cmd == 'notes':
+            notes(args)
+        else:
+            if not args.timeline and not args.prompts:
+                fail('assemble needs --timeline or --prompts')
+            assemble(args)
+
+
+    if __name__ == '__main__':
+        main()
 
 jobs:
   plan:
-    name: Find new or changed HTML files
+    name: Plan
     runs-on: ubuntu-latest
     outputs:
-      files: ${{ steps.list.outputs.files }}
+      prepare: ${{ steps.p.outputs.prepare }}
+      files: ${{ steps.p.outputs.files }}
+      final: ${{ steps.p.outputs.final }}
+      reset: ${{ steps.p.outputs.reset }}
+      tag: ${{ steps.p.outputs.tag }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       BEFORE: ${{ github.event.before }}
+      TASK: ${{ inputs.task }}
     steps:
       - uses: actions/checkout@v6
-      - id: list
-        name: List the files to render
+      - id: p
+        name: Work out what to do
         run: |
           shopt -s nullglob
-          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "${BEFORE//0/}" ] &&
-             changed=$(gh api "repos/$GH_REPO/compare/$BEFORE...$GITHUB_SHA" --jq '.files[] | select(.status != "removed") | .filename'); then
-            # An upload: only the .html files it added or changed, at the top of the repository.
-            printf '%s\n' "$changed" | grep -E '^[^/]+\.html$' > todo.txt || true
+          prepare=false; final=false; reset=false; todo=()
+          own_prompts=false
+          for f in prompts/*.txt prompts/*.md prompts/*.docx; do
+            case "$(basename "$f")" in README.md) ;; *) own_prompts=true ;; esac
+          done
+          # The current video is the newest release made by this workflow.
+          tag=$(gh api "repos/$GH_REPO/releases?per_page=50" --jq '[.[] | select(.tag_name | startswith("video-"))][0].tag_name // ""' || true)
+          partname() { local n; n=$(basename "$1" | grep -oE '[0-9]+' | head -n 1 || true); if [ -n "$n" ]; then printf 'part-%02d.mp4' "$((10#$n))"; fi; }
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            changed=$(gh api "repos/$GH_REPO/compare/$BEFORE...$GITHUB_SHA" --jq '.files[] | select(.status != "removed") | .filename' || true)
+            if grep -qiE '^audio/[^/]+\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|webm|mp4)$|^script\.txt$' <<< "$changed"; then prepare=true; fi
+            mapfile -t todo < <(grep -E '^html/[^/]+\.html$' <<< "$changed" || true)
+            if [ "${#todo[@]}" -gt 0 ] || grep -qE '^prompts/' <<< "$changed"; then final=true; fi
           else
-            # Started by hand: every .html file that has no clip yet.
-            gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[].tag_name' > tags.txt || true
-            : > todo.txt
-            for f in *.html; do
-              tag=$(node -e "$NAME_JS" "$f" | cut -f2)
-              grep -qxF -- "$tag" tags.txt || printf '%s\n' "$f" >> todo.txt
-            done
+            case "$TASK" in
+              "Make prompts from the audio") prepare=true ;;
+              "Start a new video") reset=true ;;
+              *)
+                final=true
+                have=""
+                if [ -n "$tag" ]; then have=$(gh release view "$tag" --json assets --jq '.assets[].name' || true); fi
+                for f in html/*.html; do
+                  p=$(partname "$f")
+                  if [ -z "$p" ] || ! grep -qxF -- "$p" <<< "$have"; then todo+=("$f"); fi
+                done ;;
+            esac
           fi
-          json=$(sort -V todo.txt | jq -Rnc '[inputs | select(length > 0)]')
-          echo "To render: $json"
-          echo "files=$json" >> "$GITHUB_OUTPUT"
-          if [ "$json" = "[]" ]; then echo "::notice title=Nothing to render::No new or changed .html files."; fi
+          if [ "$prepare" = true ] && [ "$own_prompts" = true ]; then
+            echo "::notice title=Using your own prompts::There are prompts in the prompts folder, so no new prompts are made."
+            prepare=false
+          fi
+          if [ -z "$tag" ] && [ "$reset" = false ] && [ "$prepare" = false ] && { [ "${#todo[@]}" -gt 0 ] || [ "$final" = true ]; }; then
+            tag="video-$GITHUB_RUN_ID"
+            gh release create "$tag" --target "$GITHUB_REF_NAME" --title "Video · $(date -u '+%d %b %Y')" --notes "Rendering parts..."
+          fi
+          json=$(printf '%s\n' "${todo[@]}" | sort -V | jq -Rnc '[inputs | select(length > 0)]')
+          echo "prepare=$prepare final=$final reset=$reset tag=$tag render=$json"
+          { echo "prepare=$prepare"; echo "final=$final"; echo "reset=$reset"; echo "tag=$tag"; echo "files=$json"; } >> "$GITHUB_OUTPUT"
+
+  reset:
+    name: Start a new video
+    needs: plan
+    if: needs.plan.outputs.reset == 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Clear the folders and open a new video on the Releases page
+        run: |
+          mkdir -p audio html prompts
+          git ls-files audio html prompts script.txt | grep -vE '(^|/)README\.md$' | while read -r f; do git rm -q -- "$f"; done
+          echo "Upload your numbered voice files here (1.mp3, 2.mp3 ...) all at once. The prompts are made from them and appear on the Releases page." > audio/README.md
+          echo "Upload the HTML part for each prompt here, named with its number (01.html, 02.html ...). When every part is rendered, the final video appears on the Releases page." > html/README.md
+          echo "Leave this folder empty, unless you made your prompts somewhere else: then put them here and they are used instead." > prompts/README.md
+          git add audio/README.md html/README.md prompts/README.md
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -q -m "Start a new video"
+            git push -q
+          fi
+          gh release create "video-$GITHUB_RUN_ID" --target "$GITHUB_REF_NAME" --latest \
+            --title "Video · $(date -u '+%d %b %Y')" --notes "Upload your voice files to the **audio** folder to get the prompts."
+
+  prepare:
+    name: Make the prompts
+    needs: plan
+    if: needs.plan.outputs.prepare == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install ffmpeg and the speech model
+        run: |
+          npm install --no-save --no-audit --no-fund --loglevel=error "ffmpeg-static@$FFMPEG_STATIC_VERSION"
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install -q faster-whisper numpy
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-${{ env.WHISPER_MODEL }}
+      - name: Make the prompts
+        run: |
+          printf '%s' "$PIPELINE_PY" > pipeline.py
+          FFMPEG_PATH="$(node -p 'require("ffmpeg-static")')" /tmp/venv/bin/python pipeline.py prepare \
+            --audio audio --out out --script script.txt --template prompt_template.txt
+      - id: publish
+        name: Put the prompts on the Releases page
+        run: |
+          head=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha 2> /dev/null || true)
+          if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
+            newer=$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...$head" --jq '[.files[] | select(.filename | test("^audio/|^script\\.txt$"))] | length' 2> /dev/null || echo 0)
+            if [ "$newer" != "0" ]; then
+              echo "::notice title=Nothing to do here::Newer voice files were uploaded, and their run makes the prompts."
+              exit 0
+            fi
+          fi
+          if [ -z "$TAG" ]; then
+            TAG="video-$GITHUB_RUN_ID"
+            gh release create "$TAG" --target "$GITHUB_REF_NAME" --title "Video · $(date -u '+%d %b %Y')" --notes "Making prompts..."
+          fi
+          # New prompts: parts rendered for older prompts no longer fit.
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -E '^part-[0-9]+\.mp4$|^FINAL_VIDEO\.mp4$' |
+            while read -r a; do gh release delete-asset "$TAG" "$a" --yes; done || true
+          files=(out/prompts.zip out/timeline.json)
+          for f in out/chapters.txt out/description_prompt.txt; do if [ -f "$f" ]; then files+=("$f"); fi; done
+          gh release upload "$TAG" "${files[@]}" --clobber
+          gh release view "$TAG" --json assets > assets.json
+          extra=(); if [ -f out/chapters.txt ]; then extra=(--chapters out/chapters.txt); fi
+          /tmp/venv/bin/python pipeline.py notes --assets assets.json --timeline out/timeline.json --extra out/notes_prepare.md \
+            --tag "$TAG" --repo "$GH_REPO" "${extra[@]}" > notes.md
+          gh release edit "$TAG" --notes-file notes.md --latest
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
   render:
     name: ${{ matrix.file }}
-    needs: plan
-    if: needs.plan.outputs.files != '[]' && needs.plan.outputs.files != ''
+    needs: [plan, prepare]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.files != '[]' && needs.prepare.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -432,34 +1225,30 @@ jobs:
         file: ${{ fromJSON(needs.plan.outputs.files) }}
     env:
       FILE: ${{ matrix.file }}
+      TAG: ${{ needs.prepare.outputs.tag || needs.plan.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v6
       - id: key
-        name: Fingerprint this file
+        name: Fingerprint this part
         run: |
           printf '%s' "$RENDER_JS" > render.mjs
           h=$( { printf '%s\n' "$FPS"; cat -- render.mjs "$FILE"; } | sha256sum | cut -c1-40 )
           echo "key=mp4-$h" >> "$GITHUB_OUTPUT"
-          IFS=$'\t' read -r name tag < <(node -e "$NAME_JS" "$FILE")
-          { echo "name=$name"; echo "tag=$tag"; } >> "$GITHUB_OUTPUT"
+          n=$(basename "$FILE" | grep -oE '[0-9]+' | head -n 1 || true)
+          if [ -z "$n" ]; then
+            echo "::error title=$FILE has no part number::Name each HTML file with its part number, like 05.html."
+            exit 1
+          fi
+          printf -v nn '%02d' "$((10#$n))"
+          echo "part=$nn" >> "$GITHUB_OUTPUT"
       - id: cache
-        name: Reuse the clip if this file was rendered before
+        name: Reuse the part if it was rendered before
         uses: actions/cache/restore@v5
         with:
           path: out
           key: ${{ steps.key.outputs.key }}
-      - name: Give the reused clip this file's name
-        if: steps.cache.outputs.cache-hit == 'true'
-        env:
-          NAME: ${{ steps.key.outputs.name }}
-        run: |
-          shopt -s nullglob
-          for ext in mp4 json; do
-            for f in out/*."$ext"; do [ "$f" = "out/$NAME.$ext" ] || mv -- "$f" "out/$NAME.$ext"; done
-          done
-          ls -l out
       - name: Install Chrome and ffmpeg
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
@@ -468,38 +1257,100 @@ jobs:
       - name: Render
         if: steps.cache.outputs.cache-hit != 'true'
         run: node render.mjs "$FILE" --out out --fps "$FPS" --report --no-join
-      - name: Remember the clip for next time
+      - name: Remember the part for next time
         if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: out
           key: ${{ steps.key.outputs.key }}
-      - name: Publish the clip
-        if: always() && steps.key.outcome == 'success'
+      - name: Add the part to the video
         env:
-          NAME: ${{ steps.key.outputs.name }}
-          TAG: ${{ steps.key.outputs.tag }}
+          PART: ${{ steps.key.outputs.part }}
         run: |
-          # If this file was changed again or deleted meanwhile, that newer upload makes its own clip.
+          shopt -s nullglob
+          # If this file was changed again or deleted meanwhile, that newer upload renders it.
           path=$(jq -rn --arg s "$FILE" '$s | @uri')
           if cur=$(gh api "repos/$GH_REPO/contents/$path?ref=$GITHUB_REF_NAME" --jq .sha 2> err.txt); then
             if [ "$cur" != "$(git hash-object -- "$FILE")" ]; then
-              echo "::notice title=Skipped $FILE::A newer version of this file was uploaded, and its own run makes the clip."
+              echo "::notice title=Skipped $FILE::A newer version of this file was uploaded, and its own run renders it."
               exit 0
             fi
           elif grep -q "Not Found" err.txt; then
             echo "::notice title=Skipped $FILE::This file was deleted."
             exit 0
           fi
-          if [ -f "out/$NAME.json" ]; then
-            jq -r "$NOTES_JQ" "out/$NAME.json" > notes.md
+          for f in out/*.mp4; do mv -- "$f" "out/part-$PART.mp4" 2> /dev/null || true; done
+          for f in out/*.json; do mv -- "$f" "out/part-$PART.json" 2> /dev/null || true; done
+          label=$(jq -r --arg n "$PART" '"Part \($n) · " + (if ((.problems // []) | length) > 0
+            then "⚠ bug in scene \(.problems[0].scene) at \((.problems[0].t * 10 | round) / 10) s"
+            else "\((.duration * 10 | round) / 10) s ✓" end)' "out/part-$PART.json")
+          gh release upload "$TAG" "out/part-$PART.mp4#$label" --clobber
+
+  final:
+    name: Make the final video
+    needs: [plan, prepare, render]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.final == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency:
+      group: final-video
+      cancel-in-progress: false
+    env:
+      TAG: ${{ needs.prepare.outputs.tag || needs.plan.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Collect the parts
+        id: collect
+        run: |
+          shopt -s nullglob
+          mkdir -p clips
+          gh release download "$TAG" --pattern 'part-*.mp4' --pattern 'timeline.json' --pattern 'chapters.txt' --dir clips --clobber || true
+          own=false
+          for f in prompts/*.txt prompts/*.md prompts/*.docx; do
+            case "$(basename "$f")" in README.md) ;; *) own=true ;; esac
+          done
+          echo "own=$own" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install ffmpeg
+        run: |
+          npm install --no-save --no-audit --no-fund --loglevel=error "ffmpeg-static@$FFMPEG_STATIC_VERSION"
+          python3 -m venv /tmp/venv
+          if [ "${{ steps.collect.outputs.own }}" = true ]; then /tmp/venv/bin/pip install -q faster-whisper numpy; else /tmp/venv/bin/pip install -q numpy; fi
+      - if: steps.collect.outputs.own == 'true'
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-${{ env.WHISPER_MODEL }}
+      - name: Put the parts on the voice-over
+        run: |
+          printf '%s' "$PIPELINE_PY" > pipeline.py
+          FFMPEG_PATH="$(node -p 'require("ffmpeg-static")')"
+          export FFMPEG_PATH
+          if [ "${{ steps.collect.outputs.own }}" = true ]; then src=(--prompts prompts --script script.txt); elif [ -f clips/timeline.json ]; then src=(--timeline clips/timeline.json); else src=(); fi
+          if [ "${#src[@]}" -gt 0 ] && /tmp/venv/bin/python pipeline.py assemble --audio audio --clips clips "${src[@]}" \
+               --out FINAL_VIDEO.mp4 --report final.json 2> err.txt; then
+            if [ "$(stat -c%s FINAL_VIDEO.mp4)" -lt 2000000000 ]; then
+              gh release upload "$TAG" "FINAL_VIDEO.mp4#Final video" --clobber
+            else
+              echo "The final video is over 2 GB, which GitHub can't attach." > extra.md
+            fi
           else
-            echo "✖ **Not rendered.** Open the Actions tab to see what happened." > notes.md
+            cat err.txt
+            sed 's/^ERROR: //' err.txt > extra.md
           fi
+          # Prompts made elsewhere: the chapters and description prompt are made here instead.
+          for f in chapters.txt description_prompt.txt; do if [ -f "$f" ]; then gh release upload "$TAG" "$f" --clobber; fi; done
+          gh release view "$TAG" --json assets > assets.json
+          args=(--assets assets.json --tag "$TAG" --repo "$GH_REPO")
+          if [ -f clips/timeline.json ] && [ "${{ steps.collect.outputs.own }}" != true ]; then args+=(--timeline clips/timeline.json); fi
+          if [ "${{ steps.collect.outputs.own }}" = true ]; then args+=(--prompts prompts); fi
+          if [ -f final.json ]; then args+=(--final final.json); fi
+          if [ -f extra.md ]; then args+=(--extra extra.md); fi
+          if [ -f chapters.txt ]; then args+=(--chapters chapters.txt); elif [ -f clips/chapters.txt ]; then args+=(--chapters clips/chapters.txt); fi
+          /tmp/venv/bin/python pipeline.py notes "${args[@]}" > notes.md
           cat notes.md
-          files=()
-          if [ -f "out/$NAME.mp4" ]; then files=("out/$NAME.mp4"); fi
-          # One release per file: replace the old clip of this file, so the newest is on top.
-          gh release delete "$TAG" --yes --cleanup-tag 2> /dev/null || true
-          gh release create "$TAG" "${files[@]}" --target "$GITHUB_REF_NAME" --latest \
-            --title "${FILE%.html}" --notes-file notes.md
+          gh release edit "$TAG" --notes-file notes.md
