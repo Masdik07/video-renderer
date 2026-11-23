@@ -30,7 +30,8 @@ permissions:
   contents: write
 
 env:
-  FPS: '30'
+  # Frames per second of every part and the final video (60 = smooth, like a 60 fps CapCut export).
+  FPS: '60'
   PARTS: '25'
   WHISPER_MODEL: 'small.en'
   PLAYWRIGHT_VERSION: '1.63.0'
@@ -1032,7 +1033,8 @@ env:
         print(f'Final video: {clock(dur)}, {os.path.getsize(args.out) / 1048576:.0f} MB')
         if args.report:
             with open(args.report, 'w') as f:
-                json.dump({'seconds': round(dur, 2), 'parts': len(parts), 'table': lines}, f)
+                json.dump({'seconds': round(dur, 2), 'parts': len(parts), 'fps': fps,
+                           'mb': round(os.path.getsize(args.out) / 1048576), 'table': lines}, f)
 
 
     def expected_parts(timeline, prompts):
@@ -1074,7 +1076,8 @@ env:
             out.append(f'## ▶ [Download the final video]({base}FINAL_VIDEO.mp4)')
             if args.final and os.path.exists(args.final):
                 r = json.load(open(args.final))
-                out.append(f"{clock(r['seconds'])[:-2]} long · {r['parts']} parts · 1920×1080 · 30 fps")
+                size = f" · {r['mb']} MB" if r.get('mb') else ''
+                out.append(f"{clock(r['seconds'])[:-2]} long · {r['parts']} parts · 1920×1080 · {r.get('fps', 30)} fps{size}")
         elif expected:
             missing = [n for n in expected if n not in clips]
             if missing:
