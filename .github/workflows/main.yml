@@ -35,6 +35,8 @@ env:
   WHISPER_MODEL: 'small.en'
   PLAYWRIGHT_VERSION: '1.63.0'
   FFMPEG_STATIC_VERSION: '5.2.0'
+  # The parts on a release and their upload ids, to notice a part uploaded again.
+  PARTS_JQ: '[.assets[] | select(.name | test("^part-[0-9]+[.]mp4$")) | "\(.name):\(.id)"] | sort | join(" ")'
   RENDER_JS: |
     #!/usr/bin/env node
     /*
@@ -419,7 +421,8 @@ env:
 
 
     def first_number(name):
-        m = re.search(r'\d+', os.path.basename(name))
+        # The part number is in the name, not the extension (".mp4" has a 4 in it).
+        m = re.search(r'\d+', os.path.splitext(os.path.basename(name))[0])
         return int(m.group()) if m else None
 
 
@@ -945,8 +948,17 @@ env:
             if abs(tl.get('audio_seconds', dur) - dur) > 0.5:
                 print(f'WARNING: the audio is {dur:.1f} s now but was {tl["audio_seconds"]:.1f} s when the prompts were made.')
         else:
-            print('Finding where each prompt starts in the audio...')
-            words = transcribe(wav, args.model)
+            words = None
+            if args.words and os.path.isfile(args.words):
+                print('Using the word timings saved for this audio.')
+                words = json.load(open(args.words, encoding='utf-8'))
+            if not words:
+                print('Finding where each prompt starts in the audio...')
+                words = transcribe(wav, args.model)
+                if args.words:
+                    os.makedirs(os.path.dirname(os.path.abspath(args.words)), exist_ok=True)
+                    with open(args.words, 'w', encoding='utf-8') as f:
+                        json.dump(words, f)
             parts = match_prompts(args.prompts, words)
             if args.script and os.path.isfile(args.script):  # chapters and description prompt for prompts made elsewhere
                 write_extras(open(args.script, encoding='utf-8', errors='replace').read(), words, os.path.dirname(os.path.abspath(args.out)))
@@ -995,18 +1007,40 @@ env:
                 json.dump({'seconds': round(dur, 2), 'parts': len(parts), 'table': lines}, f)
 
 
+    def expected_parts(timeline, prompts):
+        if timeline and os.path.exists(timeline):
+            return [p['n'] for p in json.load(open(timeline))['parts']]
+        if prompts and os.path.isdir(prompts):
+            return sorted({first_number(f) for f in os.listdir(prompts)
+                           if f.lower().endswith(('.txt', '.md', '.docx')) and f != 'README.md' and first_number(f) is not None})
+        return []
+
+
+    def release_parts(assets_file):
+        data = json.load(open(assets_file)) if assets_file and os.path.exists(assets_file) else {}
+        assets = {a['name']: a for a in data.get('assets', [])}
+        return assets, {first_number(n): a for n, a in assets.items() if re.fullmatch(r'part-\d+\.mp4', n)}
+
+
+    def missing(args):
+        """Exit 0 when every part is on the release, so the final video can be made."""
+        expected = expected_parts(args.timeline, args.prompts)
+        _, clips = release_parts(args.assets)
+        gone = [n for n in expected if n not in clips]
+        if not expected:
+            print('No prompts or timeline yet, so the parts are not known.')
+            sys.exit(1)
+        if gone:
+            print(f'Waiting for {len(gone)} part(s): ' + ', '.join(f'{n:02d}' for n in gone))
+            sys.exit(1)
+        print(f'All {len(expected)} parts are here.')
+
+
     def notes(args):
         """The short status shown at the top of the video's entry on the Releases page."""
-        data = json.load(open(args.assets)) if args.assets and os.path.exists(args.assets) else {}
-        assets = {a['name']: a for a in data.get('assets', [])}
+        assets, clips = release_parts(args.assets)
         base = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{args.repo}/releases/download/{args.tag}/"
-        expected = []
-        if args.timeline and os.path.exists(args.timeline):
-            expected = [p['n'] for p in json.load(open(args.timeline))['parts']]
-        elif args.prompts and os.path.isdir(args.prompts):
-            expected = sorted({first_number(f) for f in os.listdir(args.prompts)
-                               if f.lower().endswith(('.txt', '.md', '.docx')) and f != 'README.md' and first_number(f) is not None})
-        clips = {first_number(n): a for n, a in assets.items() if re.fullmatch(r'part-\d+\.mp4', n)}
+        expected = expected_parts(args.timeline, args.prompts)
         out = []
         if 'FINAL_VIDEO.mp4' in assets:
             out.append(f'## ▶ [Download the final video]({base}FINAL_VIDEO.mp4)')
@@ -1053,8 +1087,12 @@ env:
         a = sub.add_parser('assemble')
         a.add_argument('--audio', default='audio'); a.add_argument('--clips', required=True); a.add_argument('--out', required=True)
         a.add_argument('--timeline'); a.add_argument('--prompts'); a.add_argument('--report'); a.add_argument('--script')
+        a.add_argument('--words')
         a.add_argument('--model', default=os.environ.get('WHISPER_MODEL', 'small.en'))
         a.add_argument('--fps', type=int, default=int(os.environ.get('FPS', 30)))
+        m = sub.add_parser('missing')
+        for opt in ('--assets', '--timeline', '--prompts'):
+            m.add_argument(opt)
         n = sub.add_parser('notes')
         for opt in ('--assets', '--timeline', '--prompts', '--final', '--extra', '--tag', '--repo', '--chapters'):
             n.add_argument(opt)
@@ -1063,6 +1101,8 @@ env:
             prepare(args)
         elif args.cmd == 'notes':
             notes(args)
+        elif args.cmd == 'missing':
+            missing(args)
         else:
             if not args.timeline and not args.prompts:
                 fail('assemble needs --timeline or --prompts')
@@ -1101,7 +1141,7 @@ jobs:
           done
           # The current video is the newest release made by this workflow.
           tag=$(gh api "repos/$GH_REPO/releases?per_page=50" --jq '[.[] | select(.tag_name | startswith("video-"))][0].tag_name // ""' || true)
-          partname() { local n; n=$(basename "$1" | grep -oE '[0-9]+' | head -n 1 || true); if [ -n "$n" ]; then printf 'part-%02d.mp4' "$((10#$n))"; fi; }
+          partname() { local b n; b=$(basename "$1"); n=$(grep -oE '[0-9]+' <<< "${b%.*}" | head -n 1 || true); if [ -n "$n" ] && [ "${#n}" -le 3 ]; then printf 'part-%02d.mp4' "$((10#$n))"; fi; }
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             changed=$(gh api "repos/$GH_REPO/compare/$BEFORE...$GITHUB_SHA" --jq '.files[] | select(.status != "removed") | .filename' || true)
             if grep -qiE '^audio/[^/]+\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|webm|mp4)$|^script\.txt$' <<< "$changed"; then prepare=true; fi
@@ -1124,7 +1164,7 @@ jobs:
           fi
           if [ "$prepare" = true ] && [ "$own_prompts" = true ]; then
             echo "::notice title=Using your own prompts::There are prompts in the prompts folder, so no new prompts are made."
-            prepare=false
+            prepare=false; final=true
           fi
           if [ -z "$tag" ] && [ "$reset" = false ] && [ "$cleanup" = false ] && [ "$prepare" = false ] && { [ "${#todo[@]}" -gt 0 ] || [ "$final" = true ]; }; then
             tag="video-$GITHUB_RUN_ID"
@@ -1166,6 +1206,9 @@ jobs:
     needs: plan
     if: needs.plan.outputs.cleanup == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -1188,6 +1231,13 @@ jobs:
           while read -r t; do
             if [ -n "$t" ] && [ "$t" != "$keep" ]; then echo "Deleting $t"; gh release delete "$t" --yes --cleanup-tag || true; fi
           done < tags.txt
+      - name: Clear finished runs from the Actions page
+        run: |
+          gh api "repos/$GH_REPO/actions/runs?status=completed&per_page=100" --paginate --jq '.workflow_runs[].id' > runs.txt || true
+          echo "Clearing $(wc -l < runs.txt) finished run(s)"
+          while read -r id; do
+            if [ -n "$id" ] && [ "$id" != "$GITHUB_RUN_ID" ]; then gh api -X DELETE "repos/$GH_REPO/actions/runs/$id" --silent || true; fi
+          done < runs.txt
 
   prepare:
     name: Make the prompts
@@ -1271,9 +1321,10 @@ jobs:
           printf '%s' "$RENDER_JS" > render.mjs
           h=$( { printf '%s\n' "$FPS"; cat -- render.mjs "$FILE"; } | sha256sum | cut -c1-40 )
           echo "key=mp4-$h" >> "$GITHUB_OUTPUT"
-          n=$(basename "$FILE" | grep -oE '[0-9]+' | head -n 1 || true)
-          if [ -z "$n" ]; then
-            echo "::error title=$FILE has no part number::Name each HTML file with its part number, like 05.html."
+          b=$(basename "$FILE")
+          n=$(grep -oE '[0-9]+' <<< "${b%.*}" | head -n 1 || true)
+          if [ -z "$n" ] || [ "${#n}" -gt 3 ]; then
+            echo "::error title=$FILE has no part number::Name each file with just its part number, like 05.html or 05.mp4, then upload it again."
             exit 1
           fi
           printf -v nn '%02d' "$((10#$n))"
@@ -1334,15 +1385,52 @@ jobs:
             else "\((.duration * 10 | round) / 10) s ✓" end)' "out/part-$PART.json")
           gh release upload "$TAG" "out/part-$PART.mp4#$label" --clobber
 
-  final:
-    name: Make the final video
+  check:
+    name: Check which parts are ready
     needs: [plan, prepare, render]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.final == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    env:
+      TAG: ${{ needs.prepare.outputs.tag || needs.plan.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: check
+        name: Check which parts are ready
+        run: |
+          # Quick: the voice-over is only listened to once every part is here.
+          shopt -s nullglob
+          printf '%s' "$PIPELINE_PY" > pipeline.py
+          mkdir -p clips
+          gh release download "$TAG" --pattern 'timeline.json' --pattern 'chapters.txt' --dir clips --clobber 2> /dev/null || true
+          gh release view "$TAG" --json assets > assets.json
+          own=false
+          for f in prompts/*.txt prompts/*.md prompts/*.docx; do
+            case "$(basename "$f")" in README.md) ;; *) own=true ;; esac
+          done
+          src=()
+          if [ "$own" = true ]; then src=(--prompts prompts); elif [ -f clips/timeline.json ]; then src=(--timeline clips/timeline.json); fi
+          go=false
+          if python3 pipeline.py missing --assets assets.json "${src[@]}"; then go=true; fi
+          # Started by hand (Make the final video): always make it, or say what's missing.
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then go=true; fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          args=(--assets assets.json --tag "$TAG" --repo "$GH_REPO" "${src[@]}")
+          if [ -f clips/chapters.txt ]; then args+=(--chapters clips/chapters.txt); fi
+          python3 pipeline.py notes "${args[@]}" > notes.md
+          cat notes.md
+          gh release edit "$TAG" --notes-file notes.md
+
+  final:
+    name: Make the final video
+    needs: [plan, prepare, check]
+    if: ${{ !cancelled() && needs.check.outputs.go == 'true' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 90
-    concurrency:
-      group: final-video
-      cancel-in-progress: false
     env:
       TAG: ${{ needs.prepare.outputs.tag || needs.plan.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
@@ -1354,12 +1442,22 @@ jobs:
         run: |
           shopt -s nullglob
           mkdir -p clips
+          date -u +%Y-%m-%dT%H:%M:%SZ > started.txt
+          # Which parts this video is made from (each new upload of a part gets a new id).
+          gh api "repos/$GH_REPO/releases/tags/$TAG" --jq "$PARTS_JQ" > parts.txt
           gh release download "$TAG" --pattern 'part-*.mp4' --pattern 'timeline.json' --pattern 'chapters.txt' --dir clips --clobber || true
           own=false
           for f in prompts/*.txt prompts/*.md prompts/*.docx; do
             case "$(basename "$f")" in README.md) ;; *) own=true ;; esac
           done
           echo "own=$own" >> "$GITHUB_OUTPUT"
+      - id: words
+        name: Reuse the word timings if this voice-over was heard before
+        if: steps.collect.outputs.own == 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: words
+          key: words-v1-${{ env.WHISPER_MODEL }}-${{ hashFiles('audio/**') }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -1367,8 +1465,12 @@ jobs:
         run: |
           npm install --no-save --no-audit --no-fund --loglevel=error "ffmpeg-static@$FFMPEG_STATIC_VERSION"
           python3 -m venv /tmp/venv
-          if [ "${{ steps.collect.outputs.own }}" = true ]; then /tmp/venv/bin/pip install -q faster-whisper numpy; else /tmp/venv/bin/pip install -q numpy; fi
-      - if: steps.collect.outputs.own == 'true'
+          if [ "${{ steps.collect.outputs.own }}" = true ] && [ "${{ steps.words.outputs.cache-hit }}" != true ]; then
+            /tmp/venv/bin/pip install -q faster-whisper numpy
+          else
+            /tmp/venv/bin/pip install -q numpy
+          fi
+      - if: steps.collect.outputs.own == 'true' && steps.words.outputs.cache-hit != 'true'
         uses: actions/cache@v5
         with:
           path: ~/.cache/huggingface
@@ -1378,17 +1480,33 @@ jobs:
           printf '%s' "$PIPELINE_PY" > pipeline.py
           FFMPEG_PATH="$(node -p 'require("ffmpeg-static")')"
           export FFMPEG_PATH
-          if [ "${{ steps.collect.outputs.own }}" = true ]; then src=(--prompts prompts --script script.txt); elif [ -f clips/timeline.json ]; then src=(--timeline clips/timeline.json); else src=(); fi
+          if [ "${{ steps.collect.outputs.own }}" = true ]; then src=(--prompts prompts --script script.txt --words words/words.json); elif [ -f clips/timeline.json ]; then src=(--timeline clips/timeline.json); else src=(); fi
           if [ "${#src[@]}" -gt 0 ] && /tmp/venv/bin/python pipeline.py assemble --audio audio --clips clips "${src[@]}" \
                --out FINAL_VIDEO.mp4 --report final.json 2> err.txt; then
+            # A part uploaded again meanwhile: that upload's own run makes the video with it.
+            if [ "$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq "$PARTS_JQ")" != "$(cat parts.txt)" ]; then
+              echo "::notice title=A newer part arrived::A part was uploaded again while this video was being made, so the run for that upload makes the final video."
+              exit 0
+            fi
+            # Another run with the same parts finished first: nothing more to do.
+            done_at=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '[.assets[] | select(.name == "FINAL_VIDEO.mp4") | .updated_at][0] // ""')
+            if [ -n "$done_at" ] && [[ "$done_at" > "$(cat started.txt)" ]]; then
+              echo "Another run already made this final video."
+              exit 0
+            fi
             if [ "$(stat -c%s FINAL_VIDEO.mp4)" -lt 2000000000 ]; then
-              gh release upload "$TAG" "FINAL_VIDEO.mp4#Final video" --clobber
+              for try in 1 2 3; do
+                if gh release upload "$TAG" "FINAL_VIDEO.mp4#Final video" --clobber; then break; fi
+                [ "$try" = 3 ] && exit 1
+                sleep 15
+              done
             else
               echo "The final video is over 2 GB, which GitHub can't attach." > extra.md
             fi
           else
             cat err.txt
-            sed 's/^ERROR: //' err.txt > extra.md
+            # Only the plain-language errors go on the release page.
+            { grep '^ERROR: ' err.txt || true; } | sed 's/^ERROR: //' > extra.md
           fi
           # Prompts made elsewhere: the chapters and description prompt are made here instead.
           for f in chapters.txt description_prompt.txt; do if [ -f "$f" ]; then gh release upload "$TAG" "$f" --clobber; fi; done
@@ -1402,3 +1520,9 @@ jobs:
           /tmp/venv/bin/python pipeline.py notes "${args[@]}" > notes.md
           cat notes.md
           gh release edit "$TAG" --notes-file notes.md
+      - name: Remember the word timings for the next upload
+        if: ${{ !cancelled() && steps.collect.outputs.own == 'true' && steps.words.outputs.cache-hit != 'true' && hashFiles('words/words.json') != '' }}
+        uses: actions/cache/save@v5
+        with:
+          path: words
+          key: words-v1-${{ env.WHISPER_MODEL }}-${{ hashFiles('audio/**') }}
