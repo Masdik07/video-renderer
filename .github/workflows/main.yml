@@ -204,13 +204,27 @@ env:
     async function renderFile(chromium, file, outDir) {
       const name = safeName(file), mp4 = path.join(outDir, name + '.mp4'), tmp = mp4 + '.part';
       const label = path.basename(file);
-      const url = pathToFileURL(path.resolve(file)).href;
+      let url = pathToFileURL(path.resolve(file)).href;
       const t0 = Date.now();
       const workers = [];
-      let enc = null;
+      let enc = null, cleanCopy = null;
       try {
+        let src = fs.readFileSync(file, 'utf8');
+        // A note pasted with the code, like the part number above it or text after </html>, is left
+        // out: text before <!DOCTYPE html> would also put the page in the browser's old "quirks" mode.
+        const first = src.indexOf('<'), end = src.toLowerCase().lastIndexOf('</html>');
+        const before = first > 0 ? src.slice(0, first).replace(/^\uFEFF/, '').trim() : '';
+        const after = end >= 0 ? src.slice(end + 7).trim() : '';
+        if (before || after) {
+          src = src.slice(Math.max(first, 0), end >= 0 ? end + 7 : undefined) + '\n';
+          cleanCopy = path.join(path.dirname(path.resolve(file)), `.${name}.clean.html`);
+          fs.writeFileSync(cleanCopy, src);
+          url = pathToFileURL(cleanCopy).href;
+          const show = t => JSON.stringify(t.length > 40 ? t.slice(0, 40) + '…' : t);
+          console.log(`${label}: left out ${[before, after].filter(Boolean).map(show).join(' and ')} (text outside the code)`);
+        }
         // A browser never runs a <script> that isn't closed, so a cut-off file just shows nothing.
-        if (!/<\/script>\s*(<\/body>\s*)?(<\/html>\s*)?$/i.test(fs.readFileSync(file, 'utf8'))) {
+        if (!/<\/script>\s*(<\/body>\s*)?(<\/html>\s*)?$/i.test(src)) {
           throw new Error('the file is cut off: it doesn\'t end with </script></body></html>. Ask the AI for the complete file.');
         }
         workers.push(await openWorker(chromium, url));
@@ -282,6 +296,7 @@ env:
       } finally {
         if (enc) enc.kill();
         await Promise.all(workers.map(w => w.close()));
+        if (cleanCopy) fs.rmSync(cleanCopy, { force: true });
       }
     }
 
