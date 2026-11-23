@@ -5,7 +5,7 @@
 #           (05.mp4) if you have no HTML for it: each part is rendered, and
 #           when every part is done the final video is made (frames held through every pause).
 # prompts/  leave empty, unless you made your prompts somewhere else: then put them here.
-# In the main folder: prompt_template.txt (your prompt, once) and script.txt (optional).
+# In the main folder: your prompt (.txt, once) and script.txt (optional; Script.txt works too).
 # Everything appears on the Releases page, one entry per video.
 # Actions > Video pipeline > Run workflow: start a new video, make prompts, make the final video,
 # or clean up (deletes loose .html files in the main folder and every release except the newest video).
@@ -13,7 +13,7 @@ name: Video pipeline
 
 on:
   push:
-    paths: ['audio/**', 'script.txt', 'html/**', 'prompts/**']
+    paths: ['audio/**', '[Ss][Cc][Rr][Ii][Pp][Tt].[Tt][Xx][Tt]', 'html/**', 'prompts/**']
   workflow_dispatch:
     inputs:
       task:
@@ -572,13 +572,37 @@ env:
     NUMBERED = re.compile(r'(chapter|part|section)\s+(\d+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten)\b', re.I)
 
 
+    def split_marker(line):
+        """A section marker like [[CHAPTER 1: Title]], [[ASK]] or [[INTRODUCTION: spoken text ...
+        Returns (name, title, spoken text after it) or None."""
+        m = re.match(r'\s*\[\[\s*([^\]:]+?)\s*(?::([^\]]*))?\]\]\s*(.*)$', line)
+        if m:
+            return m.group(1).strip(), (m.group(2) or '').strip(), m.group(3)
+        m = re.match(r'\s*\[\[\s*([^\]:]{1,40}?)\s*:\s*(.*)$', line)  # opened but never closed
+        if m:
+            return m.group(1).strip(), '', m.group(2)
+        return None
+
+
     def parse_script(text):
         """Splits your script into the spoken text and the chapter titles. A chapter title is a line that
-        starts with # or "Chapter 3", or a short line on its own, without end punctuation, followed by a
-        new sentence. Returns (spoken text, [(position in spoken text, title)])."""
+        starts with # or "Chapter 3", a marker like [[CHAPTER 3: Title]], or a short line on its own,
+        without end punctuation, followed by a new sentence. Other markers ([[ASK]], [[LANDING]],
+        [[INTRODUCTION: ...) are left out of the spoken text. Returns (spoken text, [(position, title)])."""
         lines = VERIFY.sub('', text.replace('\r\n', '\n')).split('\n')
         keep, titles = [], []
         for i, line in enumerate(lines):
+            mk = split_marker(line)
+            if mk:
+                name, title, rest = mk
+                if NUMBERED.match(name):
+                    titles.append((len('\n'.join(keep)) + 1, title or name))
+                rest = rest.replace(']]', '').strip()
+                if rest:
+                    keep.append(rest)
+                continue
+            if ']]' in line:
+                line = line.replace(']]', '')
             s = line.strip()
             nxt = next((l.strip() for l in lines[i + 1:] if l.strip()), '')
             alone = i == 0 or not lines[i - 1].strip()
@@ -823,6 +847,10 @@ env:
             json.dump(words, f)
         lens = [x['length'] for x in timeline['parts']]
         print(f'{len(parts)} parts, {min(lens):.1f}-{max(lens):.1f} s each')
+        names = [os.path.basename(f) for f in files]
+        if len(names) > 1:
+            shown = names if len(names) <= 6 else names[:3] + ['…'] + names[-2:]
+            notes.append(f'Voice files joined in this order ({len(names)} files, {clock(dur)[:-2]}): ' + ', '.join(shown))
         with open(os.path.join(args.out, 'notes_prepare.md'), 'w') as f:
             f.write('\n\n'.join(notes))
 
@@ -1076,6 +1104,17 @@ env:
         print('\n\n'.join(out))
 
 
+    def find_ci(path):
+        """script.txt, Script.txt and SCRIPT.TXT are the same file."""
+        if not path or os.path.isfile(path):
+            return path
+        folder, name = os.path.split(path)
+        for f in sorted(os.listdir(folder or '.')):
+            if f.lower() == name.lower() and os.path.isfile(os.path.join(folder, f)):
+                return os.path.join(folder, f)
+        return path
+
+
     def main():
         ap = argparse.ArgumentParser()
         sub = ap.add_subparsers(dest='cmd', required=True)
@@ -1097,6 +1136,8 @@ env:
         for opt in ('--assets', '--timeline', '--prompts', '--final', '--extra', '--tag', '--repo', '--chapters'):
             n.add_argument(opt)
         args = ap.parse_args()
+        if getattr(args, 'script', None):
+            args.script = find_ci(args.script)
         if args.cmd == 'prepare':
             prepare(args)
         elif args.cmd == 'notes':
@@ -1162,6 +1203,15 @@ jobs:
                 done ;;
             esac
           fi
+          has_audio=false
+          for f in audio/*; do
+            case "${f,,}" in *.mp3|*.wav|*.m4a|*.aac|*.ogg|*.oga|*.opus|*.flac|*.webm|*.mp4) has_audio=true ;; esac
+          done
+          if [ "$prepare" = true ] && [ "$has_audio" = false ]; then
+            # Script uploaded first: fine, the prompts are made when the voice files arrive.
+            echo "::notice title=Script saved::Now upload your voice files to the audio folder. The prompts are made then."
+            prepare=false
+          fi
           if [ "$prepare" = true ] && [ "$own_prompts" = true ]; then
             echo "::notice title=Using your own prompts::There are prompts in the prompts folder, so no new prompts are made."
             prepare=false; final=true
@@ -1187,7 +1237,7 @@ jobs:
       - name: Clear the folders and open a new video on the Releases page
         run: |
           mkdir -p audio html prompts
-          git ls-files audio html prompts script.txt | grep -vE '(^|/)README\.md$' | while read -r f; do git rm -q -- "$f"; done
+          { git ls-files audio html prompts; git ls-files | grep -ixE 'script\.txt' || true; } | grep -vE '(^|/)README\.md$' | while read -r f; do git rm -q -- "$f"; done
           echo "Upload your numbered voice files here (1.mp3, 2.mp3 ...) all at once. The prompts are made from them and appear on the Releases page." > audio/README.md
           echo "Upload the HTML part for each prompt here, named with its number (01.html, 02.html ...). For a part you only have as a video, upload the MP4 instead (05.mp4). When every part is ready, the final video appears on the Releases page." > html/README.md
           echo "Leave this folder empty, unless you made your prompts somewhere else: then put them here and they are used instead." > prompts/README.md
@@ -1275,7 +1325,7 @@ jobs:
         run: |
           head=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha 2> /dev/null || true)
           if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
-            newer=$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...$head" --jq '[.files[] | select(.filename | test("^audio/|^script\\.txt$"))] | length' 2> /dev/null || echo 0)
+            newer=$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...$head" --jq '[.files[] | select(.filename | test("^audio/|^script\\.txt$"; "i"))] | length' 2> /dev/null || echo 0)
             if [ "$newer" != "0" ]; then
               echo "::notice title=Nothing to do here::Newer voice files were uploaded, and their run makes the prompts."
               exit 0
