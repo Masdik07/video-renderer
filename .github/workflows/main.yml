@@ -585,6 +585,9 @@ env:
 
     # ---------------- script ----------------
     VERIFY = re.compile(r'\[\s*verify[^\]]*\]', re.I)
+    SECTION_WORDS = r'(intro|introduction|hook|ask|cta|call to action|landing|outro|conclusion|ending|closing|close|summary|recap)'
+    SECTION_ONLY = re.compile(r'^\s*[#*\[]*\s*' + SECTION_WORDS + r'\s*[\]*:.\-–—]*\s*$', re.I)
+    SECTION_PREFIX = re.compile(r'^\s*' + SECTION_WORDS + r'\s*:\s*(?=\S)', re.I)
     NUMBERED = re.compile(r'(chapter|part|section)\s+(\d+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten)\b', re.I)
 
 
@@ -619,6 +622,11 @@ env:
                 continue
             if ']]' in line:
                 line = line.replace(']]', '')
+            # Section labels without brackets: a line that is just "Ask" or "Landing", or
+            # "INTRODUCTION:" in front of the first sentence. They are not spoken.
+            if SECTION_ONLY.match(line):
+                continue
+            line = SECTION_PREFIX.sub('', line)
             s = line.strip()
             nxt = next((l.strip() for l in lines[i + 1:] if l.strip()), '')
             alone = i == 0 or not lines[i - 1].strip()
