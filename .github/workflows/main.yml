@@ -584,7 +584,8 @@ env:
 
 
     # ---------------- script ----------------
-    VERIFY = re.compile(r'\[\s*verify[^\]]*\]', re.I)
+    # Writer's notes inside a sentence, like [VERIFY: ...] or [SOURCE COUNT: ...]. Not spoken.
+    VERIFY = re.compile(r'(?<!\[)\[\s*(?:(?i:verify)\b|[A-Z][A-Z ]{2,30}:)[^\[\]]*\](?!\])')
     SECTION_WORDS = r'(intro|introduction|hook|ask|cta|call to action|landing|outro|conclusion|ending|closing|close|summary|recap)'
     SECTION_ONLY = re.compile(r'^\s*[#*\[]*\s*' + SECTION_WORDS + r'\s*[\]*:.\-–—]*\s*$', re.I)
     SECTION_PREFIX = re.compile(r'^\s*' + SECTION_WORDS + r'\s*:\s*(?=\S)', re.I)
