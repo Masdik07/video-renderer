@@ -32,7 +32,7 @@ permissions:
 env:
   # Frames per second of every part and the final video (60 = smooth, like a 60 fps CapCut export).
   FPS: '60'
-  PARTS: '25'
+  PARTS: '20'
   WHISPER_MODEL: 'small.en'
   PLAYWRIGHT_VERSION: '1.63.0'
   FFMPEG_STATIC_VERSION: '5.2.0'
