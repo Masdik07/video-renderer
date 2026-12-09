@@ -1,0 +1,246 @@
+# HOW TO WORK (read first, it saves credits)
+- Read this whole file once, top to bottom (it is short on purpose), then answer. Do NOT use any tools: no commands to inspect or extract parts of it, no sandbox, no files, no project setup, no browser, no testing, no installs, no search.
+- Do NOT write a plan, table, checklist or explanation. Plan silently, then write the code once, straight through, with no drafts and no rewrites.
+- Your whole reply = ONE code block (the complete HTML file) + at most two short sentences. Nothing else.
+- The engine (characters and poses, camera, paper backgrounds, page transitions, font loader, restart key and every helper below) is ALREADY WRITTEN in engine.js on my computer. Never write engine code. Spend all your effort on the scenes.
+
+# SCRIPT PART TO ANIMATE
+You might be wondering whether Social Security will really be there. The latest Trustees Report, released in June, says the trust fund that pays retirement benefits can pay them in full until late 2032. After that, if Congress does nothing, the money coming in would cover about 78% of what's promised. Mike and Lisa turn 67 in 2033, so the timing matters to them. Even with that cut, their Social Security would be worth about $1.1 million by the same measure, still almost three times their accounts. A little later, you'll see what a cut would mean for their monthly budget, and what they can do about it. About one in three households this age also has a traditional pension, from a job they have now or had before. You can measure a pension the same way. If it rises with inflation, multiply the monthly amount by 300. If it doesn't, multiply by about 200 instead, because inflation slowly shrinks what a fixed check can buy. That's why the line can badly understate pension households. Picture a household with no retirement account and a $1,500 monthly pension that rises with inflation. In the line, they're standing at the very front, counted as zero. Measured this way, that pension is worth about $450,000, more than it takes to reach the top quarter. The line leaves out two more things. Your house doesn't pay you anything unless you sell it or borrow against it, but a paid-off house cuts what you need each month. Mike and Lisa make their last mortgage payment next year, and that will matter in a minute. And if you have money in regular savings or brokerage accounts set aside for retirement, leave it out when you find your spot in line, because the Fed did. But count it when you check whether you have enough. So Mike and Lisa now have every piece. What's left is the question that decides whether they can stop at 65: do those pieces pay the bills?
+<<<END SCRIPT>>>
+
+# TRANSCRIBE (timings; the video length must equal the total length shown here)
+[0.00 - 2.72] You might be wondering whether Social Security will really be
+[2.72 - 2.98] there.
+[3.44 - 5.76] The latest trustees report, released in June,
+[6.14 - 9.16] says the trust fund that pays retirement benefits can pay
+[9.16 - 11.38] them in full until late 2032.
+[11.72 - 13.40] After that, if Congress does nothing,
+[13.86 - 17.26] the money coming in would cover about 78% of what's
+[17.26 - 20.90] promised. Mike and Lisa turned 67 in 2033,
+[21.26 - 22.76] so the timing matters to them.
+[23.22 - 25.90] Even with that cut, their Social Security would be worth
+[25.90 - 28.76] about $1.1 million by the same measure,
+[29.08 - 31.38] still almost three times their accounts.
+[32.02 - 34.12] A little later, you'll see what a cut would mean
+[34.12 - 35.18] for their monthly budget,
+[35.56 - 37.54] and what they can do about it. About one in
+[37.54 - 40.74] three households this age also has a traditional pension,
+[41.14 - 43.54] from a job they have now or had before.
+[44.04 - 46.38] You can measure a pension the same way. If it
+[46.38 - 47.48] rises with inflation,
+[47.94 - 49.80] multiply the monthly amount by $300.
+[50.28 - 53.40] If it doesn't, multiply by about $200 instead,
+[53.76 - 57.30] because inflation slowly shrinks what a fixed check can buy.
+[57.70 - 61.28] That's why the line can badly understate pension households.
+[61.62 - 63.80] Picture a household with no retirement account,
+[64.16 - 68.28] and a $1,500 monthly pension that rises with inflation.
+[68.72 - 69.30] In the line,
+[69.64 - 71.08] they're standing at the very front,
+[71.46 - 73.88] counted as zero. So, measured this way,
+[74.18 - 76.62] that pension is worth about $450,000,
+[77.16 - 78.96] more than it takes to reach the top quarter.
+[79.38 - 81.10] The line leaves out two more things.
+[81.58 - 84.38] Your house doesn't pay you anything unless you sell it
+[84.38 - 87.26] or borrow against it, but a paid off house cuts
+[87.26 - 88.44] what you need each month.
+[88.76 - 91.40] Mike and Lisa make their last mortgage payment next year,
+[91.74 - 93.12] and that will matter in a minute.
+[93.54 - 95.86] And if you have money in regular savings or brokerage
+[95.86 - 97.58] accounts set aside for retirement,
+[97.94 - 99.68] leave it out when you find your spot in line,
+[99.92 - 102.42] because the Fed did. but count it when you check
+[102.42 - 103.30] whether you have enough.
+[103.96 - 106.02] So Mike and Lisa now have every piece.
+[106.64 - 109.36] What's left is the question that decides whether they can
+[109.36 - 110.20] stop at 65.
+[110.90 - 112.34] Do those pieces pay the bills?
+Total length: 112.34 s
+<<<END TRANSCRIBE>>>
+
+# CONTROLS
+SCENES: auto (auto = one page per thought of the script. If a number is written here, use exactly that many.)
+PAGE LENGTH: auto (auto = as long as its thought: 3-6 s for a quick one, 8-14 s for a big one, up to 18 s for one that builds. Or write a number of seconds.)
+LEAD TIME: 0.4 s (every drawing starts this much BEFORE its words are spoken)
+CAMERA FOCUS MOVES PER SCENE: 0 to 2 (only on a detail the narration zooms into; the engine adds the gentle camera drift by itself)
+TRANSITIONS: auto (auto = pages flow into each other, with a paper transition only where a new section starts. Or write one kind for every cut: shift, lift, flip, pull, fade or zoom.)
+CAMERA HITS: auto (auto = a quick punch-in or a small camera shake on 0 to 2 dramatic words per scene; none = never)
+CHARACTERS: auto (auto = decide scene by scene from the script: none, one, a few or a crowd. Or write your own, e.g. none / max 1 / a man and two kids / crowd in scene 3. Anything written here wins.)
+
+# WHAT I WANT
+A silent 16:9 hand-drawn whiteboard / sketchbook explainer video in HTML for YouTube: warm cream paper, black marker outlines that draw themselves on, loose colour fills slightly offset like marker colouring, handwritten text that writes itself, highlighter under key words. I screen-record it and add my own voice-over, so it must look like a finished, premium hand-drawn video, not a web page or clip-art. You are a senior explainer-video illustrator and motion designer: every scene is directed, rich and engaging.
+
+# OUTPUT FORMAT (strict)
+- ONE complete HTML file in ONE single code block (never split into parts), so I can copy it all with one tap.
+- First line, exactly:
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>&#8203;</title><script src="engine.js" onerror="alert('engine.js not found: keep engine.js in the same folder as this file')"></script></head><body><script>
+- Then only your scene(...) calls, then the very last line, exactly: </script></body></html>
+- No other HTML, no engine code, no comments, labels or notes between the scenes. Never stop early: the block must end with the closing line.
+- No player chrome of any kind (no titles, buttons, timecode, captions, hints). The engine already handles: auto start after the fonts load, plays once, holds the last frame, Space/R restarts, black around a scaled 1920x1080 stage.
+
+# ENGINE API (all already defined in engine.js)
+scene(durationSeconds, build, draw, tr): once per scene, in order; the durations add up EXACTLY to the transcribe's total length. Each scene is one page; the engine links each page to the next by itself (the old page fades over the new one): never build your own transition, fade-out or wipe. tr: 'break' = a paper transition, only where a new section of the script starts (2-3 per part) · {kind:'link',morph:'coin>safe'} = the last page's coin turns into this page's safe (ids without ${id}; the safe is visible from time 0) · {carry:'bag'} = the same object (<g id="${id}bag"> in both pages) flies from its old spot to its new one · if TRANSITIONS in CONTROLS names a kind, pass it to every scene after the first.
+- build(id) returns the scene's SVG string; every id you create starts with ${id}, then only letters and digits (e.g. id="${id}box2"), never "_" (the engine's hidden parts use "_"). Use each id once; a loop prefix (id+'pg'+i) must not start any other id. draw(t,id) runs every frame with t = seconds since the scene started; set everything from t only (no state, no setTimeout, no CSS animation). draw cannot see a const made inside build: write such lists again inside draw.
+- Use this structure:
+  build: const b=BG(id+'b','P',{floor:900,w:1920,h:1080,seed:3});V[id]=b;return `<g id="${id}F">${b.far}</g><g id="${id}M">${b.mid}</g><g id="${id}W"> ...your page... </g>`
+  draw: const c=PCAM(t,id,keys,hits);LAY(id+'F',c,.3);LAY(id+'M',c,.6);LAY(id+'W',c,1);V[id].live(t); ...
+  BG = the same cream sketch paper every time (floor = y of a hatched ground line, only when a character stands; seed changes grain and doodles); a frame border and soft vignette are added automatically. Faint scene-specific doodles may go in ${id}F or ${id}M.
+
+BASICS
+- PCAM(t,id,keys,hits): keys [time,x,y,scale,ease?] = page point at the frame centre and zoom ([time,960,540,1] = whole page; two equal keys = a hold; glides ease 'io'). It drifts slowly by itself, so never key drift. hits: [time,'punch'] (0.4 s punch-in), [time,'shake'] (0.55 s small shake), [time,'heart',duration] (heartbeat pulse). Returns c for LAY.
+- T(id,x,y,s,rot,opacity,sy) transform + opacity · O(id,op) · X(id,text) · U(t,a,b,ease) progress 0-1 · K(t,[[time,value,ease?],...]) keyframes · L(a,b,u) mix · eases 'o' out, 'io', 'i' in, 'b' overshoot, 'e' elastic, 'x' expo, 'l' linear · R(seed) random · money(v) = "$204,000" (count up with X(id,money(v*U(t,a,b,'x')))).
+- IN(id,t,start,x,y,kind,dur,scale): eased entrance into place (x,y = its final spot; draw it around its own 0,0 and never also move its parent <g> there): rise spring drop left right swing stamp squash slam (squash: base at its own 0,0, about 0.9 s; slam: winds up, falls hard with stretch, squashes on impact; start it 0.55 s before the landing word).
+- D(id,u): draw-on for a stroked path with pathLength="1".
+- HOLD(t,a,b) = t with a dramatic pause from a to b (const T2=HOLD(t,a,b); everything that waits uses T2) · HT(start,k,step) = start time of item k with uneven hand-made gaps · HJ(k,amount) = a small uneven offset for item k.
+- Voice sync (trial): VOICE([[start,end,'line'],...]) once before the first scene, every TRANSCRIBE line copied exactly; then AT('words') = the scene time when those words are spoken (AT('words',2) = the second time), so a reveal starts at AT('its first words') minus LEAD TIME.
+- Hand-drawn shapes (use for almost everything): RR(x,y,w,h,seed) rectangle d · RC(cx,cy,rx,ry,seed) circle d · RL(x1,y1,x2,y2,seed) line d · AR(x1,y1,x2,y2,seed) arrow d (d strings can be joined). SK(id,d,fill,width,colour) = marker outline (ink, width 5) + loose offset fill ('none' = outline only); DW(id,t,start,dur) draws it on like a pen, then fills it (every frame). WT(id,text,size,colour,anchor,cls) = handwritten text (anchor 'middle','start','end'; cls 'mk' = bold marker for big numbers, stamps, one key word); WR(id,u) writes it on (ease 'l', about 0.06 s per letter); place it with a parent <g transform> or T. In the text, *word* = the key word in red marker on the same line, ==words== = a yellow highlighter behind them, fitted to the letters and written on with the text: WT(id+'h','Fell ==*BEHIND?*==',96,INKC,'start'). Never build one line from two WTs side by side; never draw your own highlighter bar. PILL(id,text,size,textColour,bgColour,anchor) = label on a highlighter backing · TW(text,size,cls) = real text width · SHD(x,y,width,op) = ground shadow · INKC = '#2a2a2a'.
+- Text is Kalam handwriting by default; class="mk" = Permanent Marker. Mostly normal case with key words in caps.
+
+CHARACTERS
+- CH(id,opts): doodle character (cream body, thick black outline, dot eyes) with front, side and back views: {him:1} = glasses + blue tie, {her:1} = bun + coral bow, {} = neutral; c:'#hex' = light pastel tint, side characters only. {old:1} = the same person many years older (grey side hair, forehead lines), e.g. a future self. About 300 px tall at s 1.45.
+- act(id,t,o) every frame; returns hand positions {r:[x,y],l:[x,y]}. o: x,y = feet · s 1.2-1.9 · pose = name or [[time,'name'],...] (changes blend 0.45 s): idle point pointup present explain shrug think worry facepalm cheer sad hips hold carry stop count sleep crossed scratch look wave reach calm hopeful pay ('wave' keeps waving: switch after about 1.5 s) · ex = name or [[time,'name'],...]: n smile happy laugh sad worried afraid shocked surprised confused angry thinking proud sleepy determined relieved · look:[x,y] eye target · la/ra upper-arm angle (0 down, 90 out, 160 up), lb/rb elbow bend (given values win over the pose) · hd head tilt · lean · f:1 face left · o opacity · hold: propId, [propId,'l'] or [propId,'b'] (draw the prop around its grip point as its own <g id> after the character; it follows every pose, walk and hop; hs:1.2 = bigger; in 'hold'/'carry' the hands meet at about (x, y-115*s)) · sit 0-1 · back:1 from behind · lie:1 on its back in profile, head left of x,y (the feet), mattress top about y+30*s; asleep:1 eyes closed · talk:[[from,to],...] mouth moves · idle:1 glances around, shifts weight · tap:1 foot tap · run:1 running stride · ws = GO walk style: 'strut' proud, 'trudge' tired or sad, 'sneak' tiptoe, 'skip' happy · re:[[time,kind],...] = full-body reaction with its own pose, expression and symbol: 'flinch' (bad news), 'slump' (defeated), 'shiver' (scared or cold), 'jump' (joy), 'faint' (falls and stays down, only for a huge shock) · emo:[[time,kind],...] = a symbol by the head for 1.7 s: '!' surprise, '?' confused, 'sweat' nervous, 'idea', 'spark' delight, 'anger' (with a matching ex). Breathing and blinking are automatic.
+- GO(t,[[time,x],...]), spread into act: turns to profile, walks with planted feet the way it moves (faces left when x decreases), stops, turns back to camera. Never move a character across the page without GO.
+- HOP(t,start,height,kind), spread into act: 'hop' in place or 'drop' in from above (hidden before it starts), with squash and stretch.
+- ZPATH(t,start,end,d0,d1,x0,y0,s0,vpX,horizonY), spread into act: walking away (with back:1, d 0 to about 1.6, it shrinks and its steps get smaller) or toward the camera (d about 1.9 to 0) along a road drawn to the vanishing point; x0,y0,s0 = spot and size at d 0.
+- DBL(t,start,awayPoint,targetPoint), spread into act: a double take (add a 'punch' hit at start+0.6).
+- PAIR(t,kind,start,end,xLeft,xRight,s) returns [a,b]: two people facing the camera 150-170 px apart touch: 'handshake', 'highfive' or 'hug'; spread a into the left person's act and b into the right person's (build the left person's CH first): const [a,b]=PAIR(t,'hug',3,6,880,1040,1.45);act(id+'a',t,{x:880,y:900,s:1.45,...a});act(id+'b',t,{x:1040,y:900,s:1.45,...b}).
+- HANDF(x,y,s,ra,rb,lean,f) = where a standing character's right hand will be, for the start or end of a throw or hand-off.
+- CROWD(id,n,x,floorY,width,s,outIndex) + CROWDD(id,t,{hi:[indices],at:time,out:outIndex,go:[start,end,x,y,s]}) = n tinted people in 1-3 rows (back rows smaller and higher); at 'at' all but hi and out fade back and look at out, who walks toward you (go = when and where, e.g. [3.8,5.3,1100,1020,1.6]) and waves. For statistics about people ("1 in 4") or a crowd where one person matters.
+
+MOTION (each plays once on its word, then rests)
+- FX(id,t,[[time,kind,v1,v2,v3],...],px,py) on the object's own wrapper <g> (pivot px,py; nothing else animates that wrapper): back to rest: pulse pop shake wiggle bounce jump (v = height) squash swing spin flip · stays: grow v, shrink v (v = final size: grow 1.2, shrink .8), tilt v (degrees), sink v, rise v, fade v (1 = gone), move dx dy arc · leaves the page: fall fly.
+- FLOW(prefix,n,t,start,x1,y1,x2,y2,arc,dur,gap) = n copies of a small item you drew (ids prefix+'0' ...) stream from one thing to another.
+- MK(id,kind,x,y,w,h,colour,seed) = markup around a whole box or WT, never around one word inside a line (use *word* or ==word== there): circle box underline strike cross check arrow burst; draw it on with DW.
+- PM(id,pathId,u,{rot,dx,dy,s,o}) = rides a drawn path at progress u (the same u as D(pathId,u) rides the tip of the line); returns [x,y,angle].
+- ARC(t,start,dur,[x0,y0],[x1,y1],height) = [x,y,u] along a thrown arc; spin with T(id,x,y,1,720*u); motion trail = 2 or 3 <use href="#innerId"> copies at ARC(t-0.035*k,...) with opacity .35, .2, .1.
+- BNC(t,start,x0,floorY,vx,height,bounces,decay,radius) = {x,y,r,sq,o}: falls, bounces lower each time, rolls, stops (object with its bottom at its own 0,0, an inner <g> rotated by r around its centre, placed with T(id,x,y,1+sq*.6,0,o,1-sq)).
+- JELLY(id,t,start,px,py,amt) = soft wobble when a soft thing lands · PLACE(id,t,[[time,x,y,scale],...]) = glide an element between layout spots to make room · LNK(id) + LINK(id,t,start,[x1,y1],[x2,y2],bend) = a curved arrow attached to moving points · MSK(id) + MORPH(id,t,[[time,points,colour],...],dur) = one shape turns into the next (points from MPC(cx,cy,r) or MPP([[x,y],...]), from the top centre, clockwise).
+- A plain fill bar: shape with its bottom at 0,0 scaled by T(id,x,y,1,0,1,level).
+
+PAGE CRAFT (el = your element id, id = the scene id)
+- OPEN(t,id,'pour'|'drop'|'rise'|'center') first in draw = how the page arrives · CLOSE(t,id,el,'land'|'ring'|'underline') last = closing beat on the key element.
+- SLOTS(style,n,[x0,y0,x1,y1]) = n boxes [cx,cy,w,h]: row column left right diagonal pyramid ring grid zigzag · BUILD(t,[[el,time],...],style,area) = items join one by one and the page re-flows (each around its own 0,0, no parent transform).
+- CURVE(el,t,start,dur,[dx,dy],bend) = arrives on a curve from dx,dy away · TRAIL(el,3) built just before it = motion trail · CHOREO(t,[els],start,'ripple'|'sweep'|'random') = a group arrives in a pattern ({out:1} as 5th argument = leaves) · GATHER(t,[els],targetEl,start) = many fly into one · SPREAD(t,sourceEl,[els],start) = one splits into many.
+- TRIM(el,t,[[time,from,to],...]) = only the from-to piece of a pathLength="1" line shows · PULSE(el,t,start,stop) = a short piece runs along such a line, repeating (use a copy drawn over the line; hidden outside start-stop).
+- RING(el,x,y,w,h,'note',side) · BRACE(el,x1,y1,x2,y2,'label') · REDO(el,x,y,'old','new') = annotations, drawn on with ANNO(el,t,start).
+- In ${id}F: SET('room'|'office'|'street'|'kitchen'|'shop'|'park') = sketched setting, only where the script says where · BGM(el,'dots'|'lines'|'waves'|'grid')+BGMD(el,t) = slow pattern behind an abstract page · DEPTH(t,c,[[el,depth],...]) = parallax (0.6 far, 1.3 near).
+- LIGHT(id) right after ${id}W + LIGHTD(id,t,[[time,kind],...]) = light changes (morning evening night storm warm cold dark day), only when the script says so.
+
+MOVES (special: only this part's dice picks, see VARIETY)
+0 SHINE(el,t,start) glint on a key object · 1 TILT(id,t,start,end,deg) page leans 2-4 degrees on a tense line · 2 PUSH(t,oldEl,newEl,start,'left') new shoves old out of the same spot · 3 FLIPT(t,[els],start) flips through versions at one spot, the last is the answer · 4 SIZES(t,[els],start) grow side by side on one ground line · 5 PANELS(el,n,[contents])+PANELSD(el,t,[times]) 2-4 comic panels, contents around 0,0 · 6 GHOST(el,t,start,x,y) el's dashed outline shows 1.8 s at x,y of its parent (0,0 = its own spot) · 7 ECHO(el,t,start,n,dx,dy) n copies in a row or stack · 8 LANES(el,[labels])+RACE(el,t,start,[[tokenEl,secondsToFinish],...]) race, tokens around 0,0 · 9 FORK(el,[labelA,labelB])+FORKD(el,t,start,markerEl,[outcomeElA,outcomeElB]) fork in the road (marker and outcomes drawn around 0,0) · 10 THEN(t,thenEl,nowEl,start) then and now at one spot · 11 TLINES(el,[nameA,nameB],[fromAge,toAge])+TLINESD(el,t,start,dur,[[eventEl,line,age],...]) two lives on timelines · 12 PEEK(el,coverEl,t,start) el peeks out from behind coverEl, then comes to its own spot · 13 DECK(el,[labels])+DECKD(el,t,start) 3-5 ideas dealt as cards · 14 FORCE(el,x1,y1,x2,y2,'label')+FORCED(el,t,start,end,targetEl) force pushes a target · 15 ERODE(el,t,start,end) bites eaten out · 16 SHOCK(t,id,start,x,y) shockwave, biggest moment only · 17 TICKER(el,[items],{tag})+TICKERD(el,t,start) ticker of figures · 18 MBAR(el,[[label,colour],...])+MBARD(el,t,[[time,[values],sort],...]) bars that change; MLINE(el)+MLINED(el,t,[[time,[values]],...]) line that reshapes (both 900 x 480 above their baseline centre at 0,0: place with a parent <g transform>) · 19 GAPM(el,'label')+GAPMD(el,t,start,x1,y1,x2,y2) gap marker; RNG(el)+RNGD(el,t,start,x1,y1,x2,y2) range band (the box between corners x1,y1 and x2,y2); MARK(el,'label')+MARKD(el,t,[[time,x,y],...]) moving value marker.
+
+STORY DEVICES (place each with a parent <g transform>)
+- TAPE(id,w,h,'?') + TAPED(id,t,start,w,h,dur) = tape over a key figure peels off · card flip: <g id="${id}cd"><g id="${id}cda">front</g><g id="${id}cdb" opacity="0">back</g></g> + FLIPC(id+'cd',t,start,dur) · TEAR(id,w,h,coverContent,seed) + TEARD(id,t,start,w,dur) = a cover sheet rips open · STK(id,n,w,h,colour) + STKD(id,t,start,n,h,stagger) = blocks pile up · PUF(id) + PUFD(id,t,start,x,y,width) = dust puffs on a landing · TRM(t,[[t,tt],...]) = time remap for rewind, freeze or slow motion (draw with tt instead of t) · THK(id,headX,headY,x,y,w,h,content) + THKD(id,t,start) = thought bubble (1-3 small items, fitted inside automatically) · RUL(id,v0,v1,pxPerUnit,y) + RULD(id,t,[[time,v],...],v0,px,pointerX) = ruler scrolling under a pointer (time treadmill: act {x:pointerX,turn:1,dist:(value-v0)*px}) · SLD(id,x,y,w,h) + SLDH(id,y,h) + SLDD(id,t,[[time,x],...],x) = before/after slider ("after" inside <g clip-path="url(#Xk)">, X = the SLD id, over "before", both on opaque panels) · NOTE(id,line1,line2,colour,rot) + NOTED(id,t,start,x,y,fallTime) = a sticky note slaps onto a board (2 lines of up to 12 characters; a pastel such as '#ffeb7a'; rot -6 to 6; fallTime = it falls off) · PLANE(id,pathD) + PLANED(id,t,start,end,noteId) = a paper plane flies along pathD and unfolds into the note <g id=noteId> (drawn around its own 0,0, its parent at the path end) · SPLIT(id,leftContent,rightContent) + SPLITD(id,t,start) = split screen of two lives (panels x 60-940 and 980-1860, y 280-1000, floor about y 940) · WIN(id,x,y,w,h) + WIND(id,t,start,end) = a window goes from day to sunset to night (sun, then moon and stars); WIND returns night 0-1: a full-page '#1a1d33' rect after the room at O .45*night, a lamp cone at O .3*night.
+
+POINT OF VIEW AND LIFE
+- LIDS(id) + LIDD(id,t,[[time,openness],...]) = first-person eyelids (0 closed, 1 open, 0.5 sleepy) · AMB(id,t,kind,start,stop,amount,px,py) = a subtle loop on one object's wrapper: ring (+ RINGL(id) + RINGD(id,t,start,stop)), tick, spin, sway, bob, breathe, buzz, flicker, pulse, drift, wave, shake, twinkle, flow (dashes run along a line); or a slow change from start to stop: grow, rise, sink, slide, turn, dim (amount = end size, px, degrees or opacity) · STM(id) + STMD(id,t,start,x,y) = steam · ZZZ(id) + ZZZD(id,t,start,stop,x,y) = zzz · BUB(id,x,y,w,h,tailX,tailY,text,size,colour) + BUBD(id,t,start) = speech bubble (with talk).
+- HELD(id,t,px,py,amount) = handheld sway on what you look at in first person · TAPR(id) + TAPRD(id,t,start,x,y) = tap ripple on a screen (scroll a screen by moving its content inside a clipPath with T; slide notifications in with K(...,'b')) · NEAR(id,t,[[time,amount,ease?],...],[x,y,s,rot],[x,y,s,rot],shadowId) = from resting (0) to up close before your eyes (1) · DBV(id) + DBVD(id,t,start,end) = groggy double vision · CUT(id,t,[[time,'A'],[time,'B'],...]) = hard cuts between ${id}A and ${id}B (shot / reverse shot). Put LIDS and DBV(id) right after ${id}W in build.
+- PHONE(id,content,noteTitle,noteText) + PHONED(id,t,scrollKeys,noteTime,tapTime,tapX,tapY) = a phone held in first person (screen 440 x 860, content centred at 0,0; scrollKeys [[time,pixels up],...]; tapY -350 taps the notification; parent scale .86; NEAR brings it to your eyes) · ENV(id,letterContent) + ENVD(id,t,openTime,slideTime) = an envelope opens and its letter rises 530 px (centre it at y 760 or lower, scale 1; letter content x -250 to 250, y 50 to 360 from its top; zoom PCAM onto it, MK the key number) · MIR(id,x,y,w,h,reflection,fogText) + MIRD(id,t,[[time,fog 0-1],...],fogTextStart) = a mirror that fogs, fogText written into it; the reflection is a character looking at you (look:[960,400], s 2-2.4, feet below the mirror), swapped to {old:1} under the fog for an older self.
+
+EXTRAS (special effects; when and how often: EXTRAS in the rules)
+- RACK(id,farMarkup,nearMarkup) + RACKD(id,t,[[time,focus,ease?],...]) = rack focus: nearMarkup = one big object close to the lens near a bottom corner, farMarkup = the rest of the page (characters too); focus 0 = far sharp and near blurred, 1 = the reverse (glide 'io' over 0.7 s).
+- TRACKCAM(t,id,x,worldWidth) in place of PCAM (returns c for LAY) = the camera follows x (a walking or running character's GO x) through one long world (BG w 3000-5000, things placed along it).
+- Match cut (recipe): MSK + MORPH one circle from one object into the next (a coin, then a clock face, then the sun) while the details on it cross-fade with O.
+- CLOUD(id) + CLOUDD(id,t,x,feetY,s,start,end) = a little rain cloud over one character's head (x = that character's x every frame; GO(t-0.3,keys).x makes it trail), raining from start, breaking up at end.
+- CAR(id,colour) + CARD(id,t,x,y,speed,driverEx) = a car with a driver: wheels spin at speed px/s (0 = parked), the body bounces, exhaust puffs · ROAD(id) + ROADD(id,t,speed) = a road across the bottom (y 860-1080) whose dashes scroll; the car stays at y about 800 while the scenery scrolls behind it: rows of trees or hills repeating every P px, moved with T(rowId,-((t*v)%P),0) (trees v about 0.66*speed, hills slower).
+- CONFETTI(id,n) + CONFETTID(id,t,start) = confetti from both bottom corners (build it last in ${id}W) · COINPILE(id,n) + COINPILED(id,t,start) = 15-60 coins rain into a pile (placed at its bottom centre on the floor) · CHAIN(id,label) + CHAIND(id,t,goKeys,floorY,s,freeTime,newLabel) = a ball and chain dragged behind a walking character (pass its GO keys); at freeTime the ball pops away and the label changes (e.g. DEBT to PAID).
+- BUCKET(id,[[holeLabel,height 0-1],...],inLabel) + BUCKETD(id,t,[[time,level,ease?],...],[[holeIndex,patchTime],...]) = leaky bucket: money pours in from a pipe, up to 3 labelled holes leak while the water is above them, a patch seals one (bottom centre at translate(960 980)) · FLOWS(id,title,[[label,share,colour],...]) + FLOWSD(id,t,start,highlightIndex,highlightTime) = river chart: one source bar splits into up to 7 labelled streams with percentages (at translate(240 300)).
+- Mood overlays (built right after ${id}W, called with the scene id): GREY(id)+GREYD(id,t,drainStart,drainEnd,floodStart,floodEnd,x,y) = colour drains to grey on bad news and floods back from x,y on good news (floodStart -1 = stays grey) · SEPIA(id)+SEPIAD(id,t,start,end) = flashback · BARS(id,line)+BARSD(id,t,start,end) = letterbox bars with one short line in the bottom bar (they cover y 0-140 and 930-1080: no headline then) · IMPACT(id)+IMPACTD(id,t,[times],x,y) = flash and flying paper scraps on each slam (with IN 'slam'/'shake') · FREEZE(id)+FREEZED(id,t,start,end) = freeze-frame flash and pale wash; freeze the action with tt=TRM(t,[[0,0],[a,a],[b,a],[e,e-b+a]]) and animate everything with tt · CALLOUT(id+'c1',text,labelX,labelY,colour) (after FREEZE)+CALLOUTD(id+'c1',t,start,targetX,targetY,end) = red label with a curved arrow to a head or hand (label 150+ px away, never over a character; whole page in view).
+- CHAT(id,name,[[side,text,time,heartTime?],...]) + CHATD(id,t) (every frame with PHONED) = a text chat as PHONE content ('L' = them, typing dots first; 'R' = you; up to 6 short messages; heartTime adds a heart) · BROWSER(id,query,[r1,r2,r3],pageTitle,bigText) + BROWSERD(id,t,start) = a laptop: the query types itself into the search box, results appear, the 2nd one opens to pageTitle and bigText (about 6 s) · TAG(id,name,role,colour) + TAGD(id,t,start,end) = a 560 x 120 name tag (placed at its top-left; name up to 14, role up to 30 characters) slides in beside or under a person being introduced.
+- QUOTE(id,line1,line2,who) + QUOTED(id,t,start) = a quote card: big quote marks, the words written on (lines up to 22 characters), who said it with a small portrait (about 5 s) · CHAPTER(id,number,line1,line2,subtitle) + CHAPTERD(id,t,start,exitTime) = a chapter card (title lines up to 11 characters) that leaves cleanly at exitTime · MONTAGE(id,[[label,amount,icon],...],totalLine) + MONTAGED(id,t,start,highlightIndex) = 4-6 rapid full-frame shots fly into a grid of cards, then the total line (icons: house food car kids phone shield heart cart bolt plane; about 6.5 s) · BROWSER, QUOTE, CHAPTER and MONTAGE fill the page: no headline and nothing else while they show (after CHAPTER leaves, the scene's own elements may follow).
+- TOSS(id,t,start,dur,[x0,y0],[x1,y1],height) = an object (around its own 0,0, no parent transform) winds up, flies in an arc with stretch, lands and bounces with squash · HANG(id,t,landTime) = a dangling sign or price tag (hanging from its own 0,0) swings after what holds it lands.
+- STREET(id,signText) + STREETD(id,t) = a living city street (buildings with blinking windows, small people walking, a bus, birds, clouds); the main character stands in front (y about 1000, s 1.6).
+
+# QUALITY REFERENCE (shows the expected richness and how to use the API; NEVER copy its props, layout, camera or idea)
+```js
+/* EXAMPLE SCENE (quality reference only; never copy its props, layout or camera) */
+scene(8.68,id=>{const b=BG(id+'b','P',{floor:880,w:3000,seed:5});V[id]=b;
+const rows=[['MEDS','pill'],['MEALS','bowl'],['RIDES','car'],['NIGHT WATCH','moon']];
+const ic={pill:SK(id+'i0',RR(-26,-12,52,24,2),'#f7b52e',4),bowl:SK(id+'i1','M-28 -6H28Q26 22 0 22Q-26 22 -28 -6Z','#6cc07a',4),car:SK(id+'i2','M-30 8V-4L-18 -18H16L30 -4V8Z'+RC(-16,10,7,7,3)+RC(16,10,7,7,4),'#6ea5ee',4),moon:SK(id+'i3','M8 -24A24 24 0 1 0 22 14A18 18 0 1 1 8 -24Z','#f7b52e',4)};
+let r='';rows.forEach((w,i)=>{r+=`<g id="${id}r${i}" transform="translate(0 ${-150+i*100})"><g transform="translate(-180 0)">${ic[w[1]]}</g><g transform="translate(-130 14)">${WT(id+'w'+i,w[0],40,INKC,'start')}</g><text x="230" y="14" text-anchor="end" font-size="40" fill="#8a8a8a">$0</text><path d="${RL(-220,46,230,46,i+5)}" stroke="#2a2a2a" stroke-opacity=".25" stroke-width="3" stroke-dasharray="10 12" fill="none"/></g>`});
+return `<g id="${id}F">${b.far}</g><g id="${id}M">${b.mid}</g><g id="${id}W">
+<g transform="translate(980 0)">${SHD(0,882,560,.35)}${SK(id+'mc',RR(-270,700,540,182,1),'#a8cdf3',6)}${SK(id+'sl',RR(-200,660,400,60,2),'#5b5b5b',5)}${SK(id+'bt',RC(190,790,26,26,3),'#e8463d',5)}
+<clipPath id="${id}cp"><rect x="-290" y="-400" width="580" height="1080"/></clipPath><g clip-path="url(#${id}cp)"><g id="${id}rc"><path d="M-260 -160H260V500L235 520L210 500L185 520L160 500L135 520L110 500L85 520L60 500L35 520L10 500L-15 520L-40 500L-65 520L-90 500L-115 520L-140 500L-165 520L-190 500L-215 520L-240 500L-260 520Z" fill="#fffdf6" stroke="#2a2a2a" stroke-width="5" stroke-linejoin="round"/><text x="0" y="-80" text-anchor="middle" font-size="48" fill="#2a2a2a">FAMILY CARE</text><path d="${RL(-150,-62,150,-62,9)}" stroke="#f7b52e" stroke-width="12" stroke-linecap="round" opacity=".8" fill="none"/><g transform="translate(0 220)">${r}</g></g></g></g>
+<g id="${id}st" transform="translate(980 420)"><g transform="rotate(-10)"><path d="${RR(-250,-66,500,132,7)}" fill="#fffdf6" fill-opacity=".9" stroke="#df3a30" stroke-width="9" stroke-linejoin="round"/><text y="26" text-anchor="middle" font-size="66" fill="#df3a30" class="mk">NEVER BILLED</text></g></g>
+${CH(id+'c')}
+<g id="${id}hd">${WT(id+'h1','UNPAID',110,INKC,'start')}<g transform="translate(0 120)">${WT(id+'h2','==FAMILY CARE==',110,'#df3a30','start','mk')}</g></g>
+${PILL(id+'tg','ASPE · 2022 estimates',40,'#2a2a2a','#b0deae','start')}
+</g>`},(t,id)=>{
+const c=CAM(t,[[0,980,600,1.5],[1.0,980,560,1.5],[2.1,1100,390,.9],[3.7,1100,390,.9],[4.9,1980,520,1.12,'io'],[8.68,1990,520,1.12,'l']]);
+LAY(id+'F',c,.3);LAY(id+'M',c,.6);LAY(id+'W',c,1);V[id].live(t);
+DW(id+'mc',t,0,.6);DW(id+'sl',t,.15,.5);DW(id+'bt',t,.3,.4);
+const p=U(t,.4,1.8,'io');T(id+'rc',0,L(560,0,p));
+for(let i=0;i<4;i++){O(id+'r'+i,U(t,.5+i*.3,.7+i*.3));WR(id+'w'+i,U(t,.5+i*.3,1+i*.3,'l'));DW(id+'i'+i,t,.5+i*.3,.5)}
+IN(id+'st',t,2.25,980,420,'stamp',.45);
+const ws=K(t,[[0,0],[2.3,0],[4.4,1]],'io');
+act(id+'c',t,{x:L(1420,1720,ws),y:880,walk:ws>0&&ws<1?1.1:0,ex:t<2.3?'confused':t<4.6?'sad':'thinking',la:t<2.3?25:t<4.6?8:150,lb:t<2.3?60:t<4.6?0:50,ra:t<2.3?10:t>5?20:0,hd:t<2.3?-8:t<4.6?6:-6,lean:t>2.3&&t<4.6?3:0});
+T(id+'hd',1960,330);WR(id+'h1',U(t,4.75,5.4,'l'));WR(id+'h2',U(t,5.3,6.1,'l'));
+IN(id+'tg',t,4.2,1960,600,'rise',.6)});
+```
+Every scene must be at least this rich: a real object or metaphor that fits the line (taken from the words of the line itself), drawn as sketched shapes (SK with RR/RC/RL) with black marker outlines, loose offset colour fills, hatching or small doodle details instead of gradients, moving parts, acting characters wherever the script has people, and a directed camera. Invent new objects for each script.
+
+# SCENE PLAN RULES (decide silently)
+- Count scenes from CONTROLS: one page per thought, a new page only where the thought changes, ideally in a pause between transcript lines; page lengths follow the thoughts and are never all the same. Never split an idea; a stretch full of numbers is ONE scene where the numbers appear one after another in different boxes of the page.
+- Every page is a mini-story: a setup, a turn, then the payoff, with the most important thing last. Show, don't tell: if a line can be drawn as a picture that changes, draw that instead of writing the line.
+- The first spoken word starts the first reveal of scene 1. No title card. Times inside a scene = transcribe time minus the scene's start time.
+
+# BACKGROUNDS
+- Always the cream sketch paper from BG; never dark, gradient, neon or photo backgrounds. Add a few faint scene-specific doodles in ${id}F / ${id}M so the paper never looks empty, kept light.
+- Ground line only when a character stands in the scene.
+- Every shape has a dark ink outline; never white or cream fills without one, never white text.
+
+# CAMERA
+- Each scene is one sheet the size of the frame; the camera rests on the whole page ([time,960,540,1]) and drifts by itself. Never key drift or travel across a big world (a TRACKCAM scene is the only exception).
+- Focus moves only on a detail the narration zooms into: glide in to scale 1.2-1.35 about 0.3 s before its word, hold at least 1.5 s, glide back when the narration moves on (glides 0.8-1.2 s, at most one per 3 s; CAMERA FOCUS MOVES sets how many). Be back on the whole page at least 1.5 s before the cut.
+- On the whole page, all text and key objects sit inside the safe area (x 160-1760, y 90-990); during a focus move the detail stays fully in frame.
+- Camera hits (CAMERA HITS): 'punch' on a word that lands hard, 'shake' on a shock or a loss; at most 2 per scene, at least 2 s apart, never in two scenes in a row, never during a glide.
+
+# LAYOUT (no overlaps)
+- Boxes on the 1920 x 1080 page: "top" headline band y 92-262 · "L" x 160-650 · "C" x 715-1205 · "R" x 1270-1760 · "left" x 160-920 · "right" x 1000-1760 · "LC" x 160-1205 · "CR" x 715-1760 · "mid" x 210-1710 (all y 300-950) · "TL" "TR" (y 300-610) and "BL" "BR" (y 640-950) on the halves · "bot" caption y 850-980 (only without characters).
+- Each element gets its own box and fills about 80-90 % of it. Two elements visible at the same time never share or overlap boxes; glide one aside with PLACE or remove it (FX 'fade', 'fly') before reusing the space.
+- Characters stand on the floor (y 900), 300-420 px tall. A character is its own element with its own box (about 220 px wide, y 480 to 900): no headline, label, caption or number may sit on or pass over a character, also where it walks, hops or lands. Text sizes: headline 70-120 px, key number up to 150 px (marker), body about 48 px, labels 32-40 px, at most 3 sizes per page; a label is narrower than its shape (width ≈ 0.58 x size x characters) or sits outside it.
+- At least 60 px between elements; per page at most 1 headline plus 2-5 elements, each with at most 3 small labels (characters are extra; a crowd may stand closer or in two rows). Keep generous empty paper, like a clean whiteboard. Vary the arrangement from page to page (SLOTS styles); a page that lists things grows with BUILD.
+
+# MOTION
+- Reveal one element at a time in the order the script mentions it, starting LEAD TIME before its first word (never after it, never more than 1 s before). At most one new element every 1.2 s; if the narration lists faster, show only the most important. A group entering together counts as one (stagger 0.1-0.2 s).
+- Text and main objects stay on screen at least 3 s. The last element finishes drawing at least 1.5 s before the scene ends (acting moments and focus moves too).
+- Entrances look hand-made: outlines draw on with DW (0.8-1.4 s; a doodle of several outlines 1.2-2 s), fills wash in after, text writes on, highlighter bars sweep in under key words, lines and arrows draw with D, graphs build (bars draw and fill, numbers count up over 1.2-1.8 s). IN only for things that move into place, and stamps. No plain pop-ins.
+- 1 to 3 acting moments per scene, each on the word it acts out: something is carried (FX 'move') or streams across (FLOW), an object reacts once (FX), the key figure is marked (MK), a character changes pose or expression. Physics: drops bounce (BNC), soft things wobble (JELLY), a thing that becomes another MORPHs, PLACE makes room for new content, LINK keeps arrows attached, PM rides a line, landings and jumps squash and stretch.
+- Story devices only where the narration earns them, at most one or two per scene: hide a key figure behind TAPE, a card flip or a TEAR until its word; compare two lives with the slider or a TRM rewind; years passing with the time treadmill; adding up with STK; THK for what someone wants; DBL on a shocking figure.
+- Living pages: what is alive in the words stays alive until the page ends or the narration stops it (fire flickers, a clock ticks, coffee steams, a phone buzzes, money flows along a pipe): AMB, STM, ZZZ or PULSE, at most 3 per page, never on text or key numbers; slow changes the narration describes (prices rising, savings shrinking) use AMB grow, rise, sink, slide, turn or dim. Nothing else loops; text never moves after it lands. Waiting characters may get idle:1 (or tap:1).
+- Flow: pages link by themselves; when an object of one page becomes or continues on the next, use a morph or carry link; one small symbol of the part's main idea returns on several pages, changed each time. Each page starts with OPEN (vary the kind) and ends with CLOSE on its key element. Groups arrive with HT gaps, never on an even beat. Before the part's biggest reveal, HOLD freezes the page for 1-2 s, then the reveal lands.
+- The engine adds by itself (never draw them): richer colours, meaning colours for *key words* and ==highlights==, tapered lines, contact shadows, weight on moves, reactions and a small wobble after 'punch'/'shake' hits and heavy landings.
+- Animate only transform and opacity (plus draw-on). No blur, filters, gradients on objects or drop shadows (the EXTRAS make their own effects). Never draw hands.
+
+# EXTRAS (decide silently)
+- Acting extras are part of normal acting, use them wherever they fit: walk styles (ws) when someone walks with a mood, reactions (re) on shocking or joyful words, PAIR when two people greet, celebrate or comfort, IN 'slam' with IMPACT for bills or bad numbers landing, TOSS and HANG for physical comedy, CLOUD for someone under a gloomy mood.
+- Big extras (all the others): only this part's three dice picks from VARIETY, at most one per scene, each where it fits best (RACK = now against a goal later · carry-over = the same object moves to the next idea · match cut = one thing becomes another · GREY = bad news, then hope · SEPIA = the past · BARS = one grave sentence · FREEZE + CALLOUT = introducing people; the others say what they are for).
+- RACK, GREY, SEPIA and IMPACT are heavy on phones: at most one of these four per part. TRACKCAM, CHAPTER, QUOTE and MONTAGE at most once per part. A big extra replaces other elements of its scene, never crowds them: the layout rules still apply.
+
+# VARIETY (decide silently; every part is made in a separate chat, so this keeps the parts from repeating each other)
+- Dice from the transcribe's Total length (e.g. 64.14 s): s = the whole seconds (64), d = the two digits after the point (14; 0 if there are none).
+- This part's point of view = item (last digit of s+d): 0 a phone screen (PHONE, + CHAT if a conversation fits) · 1 a letter or statement arriving (ENV) · 2 a mirror (MIR) · 3 lying in bed, side view (lie + ZZZ) · 4 waking up (LIDS) · 5 face to face (CUT) · 6 a paper in your hands (NEAR + HELD) · 7 over the shoulder (back:1 big in a front corner) · 8 a groggy morning (DBV) · 9 walking into the distance (ZPATH). If it truly cannot fit the script, take the next item.
+- This part's big extras = items (s mod 21), ((s+d) mod 21) and ((s+2*d) mod 21) of this list (two the same: take the next item): 0 TAG · 1 CONFETTI · 2 GREY · 3 CAR · 4 COINPILE · 5 QUOTE · 6 TRACKCAM · 7 IMPACT · 8 FLOWS · 9 RACK · 10 CHAIN · 11 MONTAGE · 12 SEPIA · 13 BUCKET · 14 FREEZE + CALLOUT · 15 carry-over · 16 BARS · 17 STREET · 18 match cut · 19 BROWSER · 20 CHAPTER. Use 1 or 2 of these three where they fit best; no other big extras.
+- Inside these effects use only words and numbers from the script: never invent a name, quote, price, year, percentage or search result. If a pick needs something the script lacks, take the next item: QUOTE (a sentence someone said), TAG (a named person), CHAPTER (a new section), BROWSER (looking something up), CAR (driving), CHAIN (debt), CONFETTI (a goal reached), MONTAGE (4-6 costs with amounts), FLOWS (shares that add up).
+- This part's MOVES = items (s mod 20), ((s+d) mod 20) and ((2*s+d) mod 20) of MOVES (if two are the same, take the next item): use them where they fit, each at most once; no other MOVES in this part.
+- This part's accent: ACCENT(item ((s+d) mod 6) of '#df3a30' '#178f86' '#e2711d' '#7b4fc9' '#c2185b' '#3949ab') before the first scene; key words without a clear meaning, rings and marks use it.
+- Never draw a jar, tank, beaker or tube filling with liquid, and never show savings as a jar.
+- Each kind of object at most once per part: receipt or bill list, balance scale, phone, envelope, sticky note, coin pile, gift box, thermometer, target, gauge or dial, vault or safe, calendar, clock, bar chart, piggy bank, shield, signpost. When an idea comes back (the bill, the line, the balance), draw it as a different object each time.
+- Every scene's main object comes from the words of its own lines, invented fresh for this script. Vary where people stand and what they do: never the same pair standing at one edge beside an object in two scenes in a row.
+
+# CAST (decide silently, scene by scene)
+- Decide per scene from who the script mentions or clearly implies: nobody, one person, a few or a crowd. Never add a character to fill space. No people in the line = no character and no floor.
+- A specific group ("three brothers") = exactly that many, each looking different; a general group ("families") = 4-8 in one or two rows (back row first, smaller, slightly higher).
+- Looks: man {him:1}, woman {her:1}, anyone else {}; blue = men, coral = women, only for people in the scene. Tell people apart by size, expression, pose and (side characters only) a light c tint. Main characters stay plain with no tint, so they look identical in every part, even when a part is made in a new chat. Show a role with a PILL label or a prop, using only what the script says.
+- Every character has its own id and its own act() call every frame (groups in a loop, with varied timing so nobody moves in sync).
+- Real acting: a fitting expression and a named pose that change on the motivating words (1-3 changes per character per scene); eyes look at what is being talked about.
+- Movement: crossing the page = GO (run:1 to run); someone walking in waits fully off the page (x below -150 or above 2070); every label or text on an object appears with it, never before; never slide a character sideways while it faces the camera. Sitting faces the way the seat faces: seat seen from the front: turn to camera, then sit 0 to 1 over 0.5 s (seat top at y-50*s, pose 'calm'); seat seen from the side: sit in profile (turn 1, seat top at y-44*s); stand up the same way before walking off. Hand-offs: the prop flies in a short ARC from the giver's hand (act's r or l) to the receiver, who holds it. Throws: arm back, then an ARC with spin and a motion trail. Crowds walk in from each side at one speed, staggered so nobody passes through anybody, stop in a row, then turn to camera one by one.
+- Points of view: most scenes are normal third-person pages, but every part has at least one first-person (FPP) or special third-person (TPP) scene, at most one scene in three, on the most concrete moment the viewer can step into: waking or an alarm, a phone or bank app (PHONE), a letter or statement arriving (ENV), a bill in your hands, a mirror (MIR), a face-to-face talk. Use this part's point of view from VARIETY; if nothing is physical, show the key number through it. A conversation: CUT between <g id="${id}A"> (the other person faces you, s about 2.1, look:[960,380], talk, behind a desk edge drawn after them from y 830; a paper can slide to you with NEAR) and <g id="${id}B"> (you from behind: back:1, s 3.4-3.8, x about 520, y about 1420, the other person small behind the desk). FPP: LIDS for waking or tired eyes; what you look at fills the view and moves on its own (HELD, TAPR, NEAR), doubled on a groggy morning (DBV). TPP: lie for sleeping in bed (the blanket drawn after the character covers it; ZZZ, a breathing blanket), back:1 big in a front corner for over-the-shoulder, ZPATH to walk into or out of the distance (the road narrows to the vanishing point, no horizon line), CUT for shot / reverse shot. Someone quoted faces the camera and talks (talk + BUB); someone speaking to "you" looks into the camera. Change the point of view only between scenes or on a clear new beat.
+- If CHARACTERS in CONTROLS is anything other than auto, follow it instead.
+
+# LOOK
+- Hand-drawn sketchbook style: cream paper, black marker ink #2a2a2a for every outline and main text, rich marker fills (mustard #f7b52e, green #6cc07a, sky blue #6ea5ee, rose #f0897b, lavender #a88de9, light blue #a8cdf3), strong accents marker red #df3a30, money green #2c9a55, ink blue #3d6fd6, coral #e8463d (sparingly).
+- Colour roles in every scene: ink #2a2a2a = main text; a key figure in the 'mk' font is money green #2c9a55 for gains, marker red #df3a30 for losses, else the part's accent; *key words* and ==highlights== get their colour from their meaning by themselves; blue = him/men, coral = her/women.
+- Use only the numbers and facts in my script, written exactly as given (format spoken numbers as figures, e.g. "two hundred four thousand dollars" = $204,000).
+
+Now write the single code block.
+please don't overlap
