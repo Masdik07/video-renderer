@@ -1263,8 +1263,8 @@ jobs:
       - uses: actions/checkout@v6
       - name: Clear the folders and open a new video on the Releases page
         run: |
-          mkdir -p audio html prompts
           { git ls-files audio html prompts; git ls-files | grep -ixE 'script\.txt' || true; } | grep -vE '(^|/)README\.md$' | while read -r f; do git rm -q -- "$f"; done
+          mkdir -p audio html prompts
           echo "Upload your numbered voice files here (1.mp3, 2.mp3 ...) all at once. The prompts are made from them and appear on the Releases page." > audio/README.md
           echo "Upload the HTML part for each prompt here, named with its number (01.html, 02.html ...). For a part you only have as a video, upload the MP4 instead (05.mp4). When every part is ready, the final video appears on the Releases page." > html/README.md
           echo "Leave this folder empty, unless you made your prompts somewhere else: then put them here and they are used instead." > prompts/README.md
