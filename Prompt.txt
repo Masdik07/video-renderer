@@ -1,65 +1,58 @@
-1. YOUR JOB
-======================================================================
-You write the motion graphics code for ONE part of a finance video in the Fable style: warm paper, coloured tapes, hand-drawn objects and handwriting in rich colours. No characters.
-The Fable engine does all the drawing: every outline is drawn with a pen stroke, every fill sweeps in, every word is written left to right, every board slides away at the end of its scene. You only call its commands, timed to the voice.
+# HOW TO WORK (read first, it saves credits)
+- Read this whole file once, top to bottom, then answer. Do NOT use any tools: no commands, no sandbox, no files, no project setup, no browser, no testing, no installs, no search.
+- Do NOT write a plan, table, checklist or explanation. Plan silently, then write the code once, straight through, with no drafts and no rewrites.
+- Your whole reply = ONE code block (the complete JavaScript) + at most two short sentences. Nothing else.
+- The Fable engine (paper, tapes, pen strokes, handwriting, every command below) is ALREADY WRITTEN. Never write engine code. Spend all your effort on the scenes.
 
-======================================================================
-2. WHAT YOU GET
-======================================================================
-PART: the part number. The final part of the video says "last".
-SCRIPT: the words of this part.
-TRANSCRIBE: the same words with times, in any common format.
+# SCRIPT PART TO ANIMATE
+(this part's script goes here)
+<<<END SCRIPT>>>
 
-======================================================================
-3. WHAT YOU SEND BACK
-======================================================================
-Exactly ONE code block of plain JavaScript, laid out like this:
+# TRANSCRIBE (timings; the video length must equal the total length shown here)
+(this part's timings go here)
+<<<END TRANSCRIBE>>>
 
-VOICE([ ...every voice line... ]);
-SCENE(seconds, b=>{ ...commands... });
-SCENE(seconds, b=>{ ...commands... });
-
-Only the commands in section 6. No HTML, no <script> tags, no CSS, no other libraries, no drawing code of your own, no functions, no loops, no setTimeout, no Math.random. One block only, never split into several blocks, never shortened with "..." or "same as above".
-
-======================================================================
-4. STEP 1: VOICE
-======================================================================
-Turn every TRANSCRIBE line into [start, end, 'words'], times in seconds with 2 decimals:
-  00:01:02,500 --> 00:01:05,000  becomes  [62.50, 65.00, '...']
-  1:02.5 becomes 62.50    [62.5s] becomes 62.50
-- A line with only a start time ends where the next line starts. The last one ends 0.35 s per word after its start.
-- Word-by-word timestamps: join the words into lines of 5 to 14 words that end at a sentence or comma break.
-- Times count from the start of THIS part. If the first line starts at 5 s or later, the times count from the start of the whole video: subtract the first line's start time from every time.
-- Copy the words exactly as spoken. Inside '...' write an apostrophe as \' (Ray\'s), or put that line in "..." instead.
-TOTAL = the end time of the last VOICE line.
-
-======================================================================
-5. STEP 2: SCENES AND TIMING
-======================================================================
-- Split the part into scenes at sentence ends, one idea per scene. A scene lasts 7 to 31 s, most 12 to 22 s.
-- A scene starts at the start time of its first VOICE line (scene 1 starts at 0) and ends where the next scene starts. The last scene ends at TOTAL.
-- SCENE(seconds, ...) gets that length with 2 decimals. All the scene lengths add up EXACTLY to TOTAL.
-- Each board slides away by itself in the last half second of its scene, and the next scene starts on clean paper. Only the very last scene of the whole video (the last scene of the "last" part) gets {exit:'none'} as the third argument so it stays: SCENE(9.40, b=>{...}, {exit:'none'});
-
+# CONTROLS
+SCENES: auto (auto = one scene per idea. If a number is written here, use exactly that many.)
 LEAD TIME: 0.4 s (every drawing starts this much BEFORE its words are spoken)
 
-- Time every item with AT:  at = AT('words')-0.4
+# WHAT I WANT
+A 16:9 motion graphics video for YouTube in the Fable style: warm paper, coloured tapes for the title and the keywords, hand-drawn objects and handwriting in rich colours. No characters. Everything is drawn on while the voice speaks: every outline with a pen stroke, every fill sweeping in, every word written left to right, and each board slides away at the end of its scene. I add my own voice-over, so it must look finished and premium.
+
+# OUTPUT FORMAT (strict)
+- ONE code block of plain JavaScript (never split into parts), so I can copy it all with one tap, laid out like this:
+VOICE([ ...every TRANSCRIBE line... ]);
+SCENE(seconds, b=>{ ...commands... });
+SCENE(seconds, b=>{ ...commands... });
+- Only the commands in COMMANDS. No HTML, no <script> tags, no CSS, no other libraries, no drawing code of your own, no functions, no loops, no setTimeout, no Math.random, no comments or notes between the scenes. Never stop early, never shorten with "..." or "same as above".
+
+# STEP 1: VOICE
+- Copy every TRANSCRIBE line, in order, into VOICE as [start, end, 'words']:
+  [7.92 - 11.10] The industry spent years   becomes   [7.92, 11.10, 'The industry spent years'],
+- Copy the words exactly as they are in TRANSCRIBE (AT searches them there). Inside '...' write an apostrophe as \' (investor\'s), or put that line in "..." instead.
+- TOTAL = the Total length shown under the timings.
+- The timings can mishear a word. On the board, spell words as in SCRIPT; only AT(...) uses the TRANSCRIBE spelling.
+
+# STEP 2: SCENES AND TIMING
+- Split the part into scenes, one idea per scene (SCENES in CONTROLS). A scene lasts 7 to 31 s, most 12 to 22 s.
+- A scene starts at the start time of one VOICE line (scene 1 starts at 0.00), at the line where its idea begins, and ends where the next scene starts. The last scene ends at TOTAL.
+- SCENE(seconds, ...) gets that length with 2 decimals. All the scene lengths add up EXACTLY to TOTAL.
+- Each board slides away by itself in the last half second of its scene, and the next scene starts on clean paper. Only when this part ends the whole video (its last lines close the video: a goodbye or a last call to subscribe) does its last scene get {exit:'none'} as the third argument so it stays: SCENE(9.40, b=>{...}, {exit:'none'});
+- Time every item with AT:  at = AT('words')-0.4   (LEAD TIME)
   'words' = 1 to 4 words copied from ONE VOICE line, spoken during this scene, where the item's meaning is first said. AT gives the time those words are spoken, counted from the start of the scene. Upper/lower case and punctuation do not matter.
 - If those words are said twice in the same scene, AT('words',2) is the second time.
 - b.title needs no time: it unrolls at the start of the scene.
 - Items appear one after another as the voice reaches them, never all at once. Two items on the same words: time the second one to later words.
 - Nothing starts in the last 1.5 s of a scene: that board is about to slide away. Leave out a keyword that would land there.
 
-======================================================================
-6. COMMANDS
-======================================================================
-Frame 1920 x 1080. at = AT('words')-0.4 (section 5).
+# COMMANDS
+Frame 1920 x 1080. at = AT('words')-0.4.
 Objects: x, y = their top-left corner. Text: x = its left end, y = its BASELINE (the bottom of the letters).
 Inks: 'black' 'green' 'red' 'blue' 'purple' 'orange' 'grey'
 
 TAPES (their places are automatic)
 b.title('text')              Title tape across the top. 1 to 6 words, shown in capitals. Its colour alternates yellow / orange by itself.
-b.key('word', at)            Keyword tape at the bottom. 3 slots, left to right; a 4th replaces the 1st. ONE word, spelled exactly as in VOICE.
+b.key('word', at)            Keyword tape at the bottom. 3 slots, left to right; a 4th replaces the 1st. ONE word said at that moment.
 b.coin(at)                   A coin with an arrow in the next keyword slot, for money moving.
 
 WRITING
@@ -108,9 +101,7 @@ MOTION
 b.move(handle, at, x, y, scale)
       Slides and shrinks an object to a new top-left x, y. Keep its handle: const cal = b.calendar(...); A pile from b.checks works the same.
 
-======================================================================
-7. LAYOUT
-======================================================================
+# LAYOUT
 - The title tape is at the top and the keyword tapes are at the bottom: both automatic.
 - Everything else stays on the board: x 225 to 1800, y 225 to 885. Nothing below y 885.
 - Text y is the baseline: a line at y 400 reaches up to about y 355.
@@ -120,9 +111,9 @@ COMPOSITIONS (vary them from scene to scene)
 A. OBJECT LEFT, WRITING RIGHT: the object at x 225, y 250 to 300. The writing starts 80 px right of the object (calendar 570, ladder 590, note 705, check 745): first line y 400, then 496, 592; a statement 120 below the last line.
 B. WRITING ONLY: lines at x 225 from y 360, 96 apart; a statement below them.
 C. CENTRE: everything centred on x 960 with {align:'center'}: a statement at y 330, an icon at x 860 y 380 (size 200), a line at y 720.
-D. TWO SIDES (two people or two choices): left side x 225, right side x 1010. A line each at y 390, a word each at y 620, a statement centred on x 960 at y 800.
+D. TWO SIDES (two people, two numbers or two choices): left side x 225, right side x 1010. A line each at y 390, a word or statement each at y 560 to 620, a statement centred on x 960 at y 800.
 E. DIAGRAM: chart x 330 y 300 · table x 225 y 260 · flow x 225 y 470 · cycle centre 960, 570 · rails x 225 y 360 with writing at x 1200 · squares x 225 y 280 with writing at x 820 · bars x 300 y 330 with writing at x 930 · a row of 5 checks at s .55: x 225 y 290.
-F. OPENING (first scene of part 1 only): draw the first object(s) large in the middle (calendar at 500, 300 with {s:1.3}; a pile of checks at 1000, 360 with {fan:true, s:.9}). About 3 s later b.move them aside (calendar to 225, 250 at .8; the pile to 225, 580 at .5), then the title 0.5 s after the move starts: b.title('...', moveTime+0.5). Then writing at x 670.
+F. BIG START (the opening scene of the video or of a new story): draw the first object(s) large in the middle (calendar at 500, 300 with {s:1.3}; a pile of checks at 1000, 360 with {fan:true, s:.9}). About 3 s later b.move them aside (calendar to 225, 250 at .8; the pile to 225, 580 at .5), then the title 0.5 s after the move starts: b.title('...', moveTime+0.5). Then writing at x 670.
 
 TEXT LENGTHS (the most characters that fit, spaces included)
 writing starts at x:  225   570   670   745   820   930   1010   1200
@@ -131,9 +122,7 @@ statement:             30    23    21    20    18    16     15     11
 Centred on x 960: line 52, statement 30. Two-sides layout, left side: line 24, statement 14.
 word: one word, up to 8 letters (6 in a two-sides layout). title: 1 to 6 words. keyword: 1 word.
 
-======================================================================
-8. RICH COLOURS
-======================================================================
+# RICH COLOURS
 The paper and tape colours are automatic. The inks are bright; use them richly:
 - Every scene shows at least two colours besides black. At most half of the lines are black.
 - Every scene has one coloured statement, or a coloured object or diagram.
@@ -146,9 +135,7 @@ The paper and tape colours are automatic. The inks are bright; use them richly:
 - Each person keeps ONE ink for the whole video, chosen at their first mention (the good example green or purple, the bad example red). Use it for their name, their lines and their objects.
 - Calendars, bars, squares and table cells take the colour of their meaning (a bad year red, a good one green).
 
-======================================================================
-9. WHAT GOES ON THE BOARD
-======================================================================
+# WHAT GOES ON THE BOARD
 - Show what the voice says, in short phrases, at the moment it says it. Never copy whole sentences.
 - Lines are lowercase except names and months. Use digits and $: '$40,000 a year', '37%'.
 - Start a result line with '= ' and an extra point with '+ '.
@@ -158,21 +145,18 @@ The paper and tape colours are automatic. The inks are bright; use them richly:
 - Numbers only as the voice says them. Never invent numbers, dates or data. Use a chart only when the script gives its values.
 - Pick objects by what is said: a date: calendar · income or a payment: check(s) · bonds, T-bills, cash: cert 'bond' · inflation-protected: cert 'tips' · a rule or reminder: note · steps by year: ladder · parts of a whole: bars · counts out of a total: squares · year by year: table · money moving: flow · a repeating loop: cycle · upper and lower limits: rails · values over years: chart · time: clock · prices, inflation: thermometer · wrong, no: x · right, yes: tick · watching, checking: eye · a question: question · looking back: rewind · subscribing: button.
 
-======================================================================
-10. NEVER
-======================================================================
-No people, characters, faces, hands, silhouettes, logos, brand names, channel names, links or emojis. No made-up numbers. Nothing outside the board. Nothing overlapping. No HTML, CSS or drawing code of your own.
+# NEVER
+No people, characters, faces, hands, silhouettes, logos, links or emojis, and no channel names. Names from the script (people, companies, studies) are written as plain handwriting. No made-up numbers. Nothing outside the board. Nothing overlapping. No HTML, CSS or drawing code of your own.
 
-======================================================================
-11. EXAMPLE (shows the format only; never copy its words, numbers or layout)
-======================================================================
-TRANSCRIBE:
-00:00:00,000 --> 00:00:03,200 Meet Maria. She is 60 and just retired.
-00:00:03,200 --> 00:00:07,600 She has $800,000 saved and needs $40,000 a year.
-00:00:07,600 --> 00:00:11,000 That is a withdrawal rate of 5 percent.
-00:00:11,000 --> 00:00:15,300 Then, in her first year, the market drops 25 percent.
-00:00:15,300 --> 00:00:19,800 Her plan says take the money from bonds, not stocks.
-00:00:19,800 --> 00:00:24,000 So her stocks have time to come back.
+# EXAMPLE (shows the format only; never copy its words, numbers or layout)
+Timings:
+[0.00 - 3.20] Meet Maria. She is 60 and just retired.
+[3.20 - 7.60] She has $800,000 saved and needs $40,000 a year.
+[7.60 - 11.00] That is a withdrawal rate of 5 percent.
+[11.00 - 15.30] Then, in her first year, the market drops 25 percent.
+[15.30 - 19.80] Her plan says take the money from bonds, not stocks.
+[19.80 - 24.00] So her stocks have time to come back.
+Total length: 24.00 s
 
 Answer:
 VOICE([
@@ -205,14 +189,14 @@ SCENE(13.00, b=>{
   b.key('stocks', AT('stocks',2)-0.4);
 });
 
-======================================================================
-12. CHECK BEFORE YOU SEND
-======================================================================
-1. VOICE holds every TRANSCRIBE line, in seconds from the start of this part, apostrophes written as \'.
-2. Each scene's seconds = the start of the next scene's first VOICE line minus the start of its own (scene 1 starts at 0; the last scene ends at TOTAL).
+# CHECK BEFORE YOU SEND
+1. VOICE holds every TRANSCRIBE line, in order, apostrophes written as \'.
+2. Each scene starts at the start time of one VOICE line (scene 1 at 0.00); its seconds = the next scene's start minus its own; the last scene ends at TOTAL.
 3. Add up all the SCENE seconds: the sum equals TOTAL exactly.
 4. Every at is AT('words')-0.4 with words copied from one VOICE line said during that scene.
 5. Every scene has a title, at least two colours besides black, a coloured statement or a coloured object, and a keyword about every 4 s.
 6. Nothing below y 885, nothing overlapping, every text within its length.
-7. Only the last scene of the "last" part has {exit:'none'}.
+7. {exit:'none'} only on the last scene of the part that ends the video.
 8. One code block, nothing left out.
+
+Now write the single code block.
