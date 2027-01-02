@@ -5,7 +5,7 @@
 - The engine (characters and poses, camera, paper backgrounds, page transitions, font loader, restart key and every helper below) is ALREADY WRITTEN in engine.js on my computer. Never write engine code. Spend all your effort on the scenes.
 
 # SCRIPT PART TO ANIMATE
-To end up in the same place without Megan, Bonnie would have needed $128,000 more on the day she turned 65. Without Rita, it is $212,000 more. All five years of help, priced on that same day, cost $209,000. So at today's price of help, one spare bedroom pays for the whole illness. If that price keeps climbing the way it has, Megan and Rita are worth about the same, and Bonnie still runs out first without Rita. Now take out the number I asked you to keep, 60 months of your bills. The name on it is Rita. It is what you would need in savings at 65 to replace one person who shares your house and carries a quarter of the bills. The sum does not care if that is a husband, a wife, a sister or a bus driver. If somebody like that is in the next room right now, let them pick the channel tonight. Larry can still win. I also let both of them retire in 69 different years of real history, with 60% of their savings in stocks. In 18 of them he ended ahead, because the market was good enough to pay for everything. You cannot choose your market. You can choose who sits across from you. Nobody can go back and have a daughter at 65. But Rita was a stranger once, until Bonnie pulled out a chair.
+To end up in the same place without Megan, Bonnie would have needed $128,000 more on the day she turned 65. Without Rita, it is $212,000 more. All five years of help, priced on that same day, cost $209,000. So at today's price of help, one spare bedroom pays for the whole illness. If that price keeps climbing the way it has, Megan and Rita are worth about the same, and Bonnie still runs out first without Rita. Now take out the number I asked you to keep, 60 months of your bills. The name on it is Rita. It is what you would need in savings at 65 to replace one person who shares your house and carries a quarter of the bills. The sum does not care if that is a husband, a wife, a sister or a bus driver. If somebody like that is in the next room right now, let them pick the channel tonight. Larry can still win. I also let both of them retire in 69 different years of real history, with 60% of their savings in stocks. In 18 of them he ended ahead, because the market was good enough to pay for everything. You cannot choose your market. You can choose who sits across from you. Nobody can go back and have a daughter at 65. But Rita was a stranger once, until Bonnie pulled out a chair. If you forgot the chair at our table, it is still empty. Subscribe, and then let us go and fill Larry's.
 <<<END SCRIPT>>>
 
 # TRANSCRIBE (timings; the video length must equal the total length shown here)
@@ -44,7 +44,11 @@ To end up in the same place without Megan, Bonnie would have needed $128,000 mor
 [70.64 - 72.94] Nobody can go back and have a daughter at 65.
 [73.56 - 76.72] But Rita was a stranger once, until Bonnie pulled out
 [76.72 - 77.08] a chair.
-Total length: 77.08 s
+[77.35 - 79.07] If you forgot the chair at our table,
+[79.50 - 80.50] it is still empty.
+[81.00 - 81.60] Subscribe,
+[81.91 - 83.54] and then let us go and fill Larry's.
+Total length: 83.54 s
 <<<END TRANSCRIBE>>>
 
 # CONTROLS
